@@ -47,7 +47,7 @@ function TL(x, y, s, o) {
 }
 function caber(s, w, o) { let fs = o.fs; while (fs > 9 && anchoT(s, Object.assign({}, o, { fs })) > w) fs -= 0.5; return fs; }
 // Parte un texto en líneas sin separar el número de su unidad
-const PEGAR = /(\d) (ua²|ua|años|año|meses|mes|km\/s|km\/h|km|MJ\/kg|MJ|M☉|min|m\/s²|%|veces)(?=$|[\s.,;:)])/g;
+const PEGAR = /(\d) (ua²|ua|AU|UA|yr|years|year|años|año|anys|any|anos|ano|urte|meses|mes|mesos|months|month|km\/s|km\/h|km|MJ\/kg|MJ|M☉|min|m\/s²|%|veces)(?=$|[\s.,;:)])/g;
 function partir(txt, w, o) {
     const pal = pegarUnidades(txt).replace(PEGAR, '$1 $2').split(/[ \t\n]+/), out = []; let l = '';
     for (const p of pal) { const pr = l ? l + ' ' + p : p; if (l && anchoT(pr, o) > w) { out.push(l); l = p; } else l = pr; }

@@ -15,6 +15,9 @@ let CV_W = 1330, CV_H = 680;       // usados por arranque-comun.js
 let ESC_MOVIL = null;
 let LAY = null;
 
+// Unidades que cambian con el idioma (ua → AU en inglés)
+const UA = i18n.t('ua'), UA2 = i18n.t('ua²');
+
 const S = {
     modo: 'newton',
     estado: 'listo',                // listo | marcha | pausa | fin
@@ -184,7 +187,7 @@ function dibujarNewton() {
     if (S.vista.vectores && !(fin && tr.tipo === 'cae')) {
         const kv = 9 * k, kg = 11 * k;
         vec(b.x, b.y, b.x + vx * kv, b.y + vy * kv, CF.V, 'v');
-        vec(b.x, b.y, b.x - ur[0] * q.g * kg, b.y - ur[1] * q.g * kg, CF.F, 'P', 16);
+        vec(b.x, b.y, b.x - ur[0] * q.g * kg, b.y - ur[1] * q.g * kg, CF.F, i18n.t('P'), 16);
     }
     if (fin && tr.tipo === 'cae') { chispaB(b.x, b.y - 2, 13); chispaB(b.x + 9, b.y - 12, 7); }
     bala(b.x, b.y, 7.5 * Math.max(k, 0.85));
@@ -265,8 +268,8 @@ function dibujarKepler() {
         forma(`M${fx2} ${Sy}L${p.x} ${p.y}`, { s: '#8cc8ff', sw: 2.6, lc: 'round' });
         const r2 = 2 * a - q.r;
         if (conRotulos()) {
-            chip((Sx + p.x) / 2, (Sy + p.y) / 2 - 12, `r₁ = ${fx(q.r, 2)} ua`, CF.cam, 12.5);
-            chip((fx2 + p.x) / 2, (Sy + p.y) / 2 + 12, `r₂ = ${fx(r2, 2)} ua`, '#8cc8ff', 12.5);
+            chip((Sx + p.x) / 2, (Sy + p.y) / 2 - 12, `r₁ = ${fx(q.r, 2)} ${UA}`, CF.cam, 12.5);
+            chip((fx2 + p.x) / 2, (Sy + p.y) / 2 + 12, `r₂ = ${fx(r2, 2)} ${UA}`, '#8cc8ff', 12.5);
         }
     }
     solCache(Sx, Sy, m ? 18 : 26);
@@ -279,7 +282,7 @@ function dibujarKepler() {
         [5, 11].forEach(j => {
             if (hechos <= j) return;
             const pm = posKepler(V, o.at(o.T * (j + 0.5) / 12)), f = j === 11 ? 0.62 : 0.55;
-            chip(Sx + (pm.x - Sx) * f, Sy + (pm.y - Sy) * f + (j === 11 ? 0 : -14), `${txtTrozo()} · ${fx(o.area / 12, 2)} ua²`, CF.cam, 13 * Math.max(k, 0.85));
+            chip(Sx + (pm.x - Sx) * f, Sy + (pm.y - Sy) * f + (j === 11 ? 0 : -14), `${txtTrozo()} · ${fx(o.area / 12, 2)} ${UA2}`, CF.cam, 13 * Math.max(k, 0.85));
         });
     }
     // perihelio y afelio; en el afelio, cómo iba allí (vector apagado)
@@ -342,7 +345,7 @@ function dibujarSistema() {
         if (i === sel) {
             anillo(p.x, p.y, prr + 11);
             if (conRotulos()) {
-                const lab = `${i18n.t(nom)} · a = ${fx(a, 2)} ua · T = ${i18n.t('{n} años', { n: fx(Tp, 2) })}`;
+                const lab = `${i18n.t(nom)} · a = ${fx(a, 2)} ${UA} · T = ${i18n.t('{n} años', { n: fx(Tp, 2) })}`;
                 const wl = anchoT(lab, { fs: 13, w: 600 }) + 18;
                 chip(Math.max(wl / 2 + 8, Math.min(W - wl / 2 - 8, p.x - (m ? 0 : 118))), Math.max(18, p.y - prr - (m ? 24 : 34)), lab, CF.cam, m ? 12 : 13);
             }
@@ -473,13 +476,13 @@ function panelKepler() {
     const col = circ ? COLN : cerca ? THEME.cam : lejos ? AZUL_TAG : COLN;
     const tag2 = i18n.t(['', '1.ª ley · el Sol está en un foco', '2.ª ley · va más rápido cerca del Sol', '3.ª ley · T² = a³'][ley]);
     const datos = [
-        [i18n.t('distancia al Sol'), fx(q.r, 2) + ' ua', THEME.text],
+        [i18n.t('distancia al Sol'), fx(q.r, 2) + ' ' + UA, THEME.text],
         [i18n.t('rapidez'), i18n.t('{v} km/s', { v: fx(q.v, 1) }), THEME.V],
         [i18n.t('periodo'), i18n.t('{n} años', { n: fx(o.T, 2) }), THEME.mut],
-        [i18n.t('semieje a'), fx(o.a, 2) + ' ua', THEME.mut],
+        [i18n.t('semieje a'), fx(o.a, 2) + ' ' + UA, THEME.mut],
         [i18n.t('excentricidad'), fx(o.e, 2), THEME.mut],
-        ley === 1 ? ['r₁ + r₂', fx(2 * o.a, 2) + ' ua', THEME.cam] : ley === 2 ? [i18n.t('área cada {t}', { t: ES_UN_ANIO() ? i18n.t('mes') : 'T/12' }), fx(o.area / 12, 2) + ' ua²', THEME.cam]
-            : ['T² / a³', fx(o.T * o.T / Math.pow(o.a, 3), 2), THEME.cam, 'años²/ua³'],
+        ley === 1 ? ['r₁ + r₂', fx(2 * o.a, 2) + ' ' + UA, THEME.cam] : ley === 2 ? [i18n.t('área cada {t}', { t: ES_UN_ANIO() ? i18n.t('mes') : 'T/12' }), fx(o.area / 12, 2) + ' ' + UA2, THEME.cam]
+            : ['T² / a³', fx(o.T * o.T / Math.pow(o.a, 3), 2), THEME.cam, i18n.t('años²/ua³')],
     ];
     let msg;
     if (ley === 1) msg = circ ? i18n.t('Con e = {e}, la elipse es casi un círculo, como la órbita de la Tierra (e = 0,017). Sube la excentricidad para ver los dos focos.', { e: fx(o.e, 2) })
@@ -500,9 +503,9 @@ function panelSistema() {
     const i = S.s.sel, [nom, , a, Tp, , , col] = PLANETAS[i], v = vMediaPlaneta(i), vueltas = Math.floor((S.t - S.s.t0) / Tp + 1e-9);
     const dias = Tp < 1 ? ' (' + i18n.t('{n} días', { n: Math.round(Tp * 365.25) }) + ')' : '';
     const datos = [
-        [i18n.t('semieje a'), fx(a, 2) + ' ua', THEME.text, i18n.t('{n} M km', { n: miles(a * 149.6) })],
+        [i18n.t('semieje a'), fx(a, 2) + ' ' + UA, THEME.text, i18n.t('{n} M km', { n: miles(a * 149.6) })],
         [i18n.t('periodo T'), i18n.t('{n} años', { n: fx(Tp, 2) }), THEME.text],
-        ['T² / a³', fx(Tp * Tp / Math.pow(a, 3), 2), THEME.cam, 'años²/ua³'],
+        ['T² / a³', fx(Tp * Tp / Math.pow(a, 3), 2), THEME.cam, i18n.t('años²/ua³')],
         [i18n.t('rapidez media'), i18n.t('{v} km/s', { v: fx(v, 1) }), THEME.V],
         [i18n.t('vueltas'), String(Math.max(0, vueltas)), THEME.mut],
         [i18n.t('Tierra'), i18n.t('{v} km/s', { v: fx(vMediaPlaneta(2), 1) }), THEME.mut],
@@ -516,7 +519,7 @@ function panelSistema() {
 function panelDobles() {
     const s = S.d.sis, igual = Math.abs(s.m1 - s.m2) < 0.05;
     const datos = [
-        ['r₁', fx(s.r1, 2) + ' ua', THEME.S1], ['r₂', fx(s.r2, 2) + ' ua', THEME.S2], ['r₁ / r₂', fx(s.r1 / s.r2, 2), THEME.cam],
+        ['r₁', fx(s.r1, 2) + ' ' + UA, THEME.S1], ['r₂', fx(s.r2, 2) + ' ' + UA, THEME.S2], ['r₁ / r₂', fx(s.r1 / s.r2, 2), THEME.cam],
         ['v₁', i18n.t('{v} km/s', { v: fx(s.v1, 1) }), THEME.V], ['v₂', i18n.t('{v} km/s', { v: fx(s.v2, 1) }), THEME.V], [i18n.t('periodo'), i18n.t('{n} años', { n: fx(s.T, 2) }), THEME.mut],
     ];
     if (igual) return r6(i18n.t('GEMELAS'), THEME.cam, i18n.t('alrededor del centro de masas'),
@@ -588,7 +591,7 @@ function grafNewton() {
     const at = (tm) => tr.at(tm * 60);
     const rMin = tr.tipo === 'cae' ? R_T : tr.rp, ecMax = tr.tipo === 'cae' ? at(tr.tFin / 60).ec : tr.at(tr.nu0 === 0 ? 0 : tr.T / 2).ec;
     const yE = eje(-MU_T / rMin * 1.04, Math.max(5, ecMax * 1.12), 8);
-    const base = { x0: Wd.x0, x1: Wd.x1, rejX: Wd.rej, etX: Wd.et, ux: MODO.newton.ux, cursor: disparada ? tx : null, tiempo: true };
+    const base = { x0: Wd.x0, x1: Wd.x1, rejX: Wd.rej, etX: Wd.et, ux: i18n.t(MODO.newton.ux), cursor: disparada ? tx : null, tiempo: true };
     const g1 = Object.assign({}, base, { tit: i18n.t('Altura h (km)'), sub: 'h‑t', y0: yA.v0, y1: yA.v1, rejY: yA.rej, etY: yA.et, series: [], lect: [] });
     const g2 = Object.assign({}, base, { tit: i18n.t('Energía por kg (MJ/kg)'), sub: i18n.t('la suma no cambia'), y0: yE.v0, y1: yE.v1, rejY: yE.rej, etY: yE.et, series: [], lect: [] });
     if (disparada && t1 > t0) {
@@ -596,7 +599,7 @@ function grafNewton() {
         const ec = (x) => at(x).ec, ep = (x) => at(x).ep, et = tr.energia;
         g2.series.push({ fn: ec, t0, t1, c: THEME.gEc, lab: i18n.t('cinética'), ldy: 2, nom: i18n.t('cinética'), u: 'MJ/kg' });
         g2.series.push({ fn: ep, t0, t1, c: THEME.gEp, lab: i18n.t('potencial'), ldy: 12, nom: i18n.t('potencial'), u: 'MJ/kg' });
-        g2.series.push({ fn: () => et, t0, t1, c: THEME.gE, lab: i18n.t('total: {e}', { e: n1(et, 1) }), ldy: -12, nom: 'total', u: 'MJ/kg' });
+        g2.series.push({ fn: () => et, t0, t1, c: THEME.gE, lab: i18n.t('total: {e}', { e: n1(et, 1) }), ldy: -12, nom: i18n.t('total'), u: 'MJ/kg' });
     }
     return [g1, g2];
 }
@@ -604,7 +607,7 @@ function grafKepler() {
     const o = S.k.orb, ley = S.k.ley;
     if (ley === 3) {
         const pts = [[0.387, 0.241, 'Mercurio'], [0.723, 0.615, 'Venus'], [1, 1, 'Tierra'], [1.524, 1.881, 'Marte']];
-        const g1 = { tit: i18n.t('Periodo T (años) y semieje a (ua)'), sub: 'T² = a³', x0: 0, x1: 1.6, rejX: 0.2, etX: 0.4, ux: 'a (ua)', y0: 0, y1: 2, rejY: 0.25, etY: 0.5,
+        const g1 = { tit: i18n.t('Periodo T (años) y semieje a (ua)'), sub: 'T² = a³', x0: 0, x1: 1.6, rejX: 0.2, etX: 0.4, ux: i18n.t('a (ua)'), y0: 0, y1: 2, rejY: 0.25, etY: 0.5,
             series: [{ fn: (x) => Math.pow(x, 1.5), t0: 0, t1: 1.6, gris: true }],
             puntos: pts.map(([a, T, n]) => [a, T, i18n.t(n), THEME.gris, false, 9, n === 'Marte' ? 10 : -2, n !== 'Tierra' || Math.abs(o.a - 1) < 0.08]).concat([[o.a, o.T, i18n.t('tu órbita'), THEME.cam, true, 10, 12]]), lect: [] };
         const barras = pts.map(([a, T, n]) => ({ lab: i18n.t(n).slice(0, 3), v: T * T / Math.pow(a, 3), c: { Mercurio: '#b9b2a8', Venus: '#e8cd8e', Tierra: '#4b9be0', Marte: '#d0603a' }[n] }));
@@ -613,14 +616,14 @@ function grafKepler() {
         return [g1, g2];
     }
     const Wd = ventana(12 * o.T), tx = Wd.tx, t0 = Wd.x0, t1 = Math.max(t0, tx), at = (x) => o.at(x / 12);
-    const base = { x0: Wd.x0, x1: Wd.x1, rejX: Wd.rej, etX: Wd.et, ux: MODO.kepler.ux, cursor: tx, tiempo: true };
+    const base = { x0: Wd.x0, x1: Wd.x1, rejX: Wd.rej, etX: Wd.et, ux: i18n.t(MODO.kepler.ux), cursor: tx, tiempo: true };
     if (ley === 1) {
         const yR = eje(0, o.ra * 1.08, 8);
         const g1 = Object.assign({}, base, { tit: i18n.t('Distancia al Sol r (ua)'), sub: i18n.t('mínima en el perihelio'), y0: 0, y1: yR.v1, rejY: yR.rej, etY: yR.et,
-            series: [{ fn: (x) => at(x).r, t0, t1, c: THEME.gAlt, nom: 'r', u: 'ua', n: 260 }], lect: [] });
+            series: [{ fn: (x) => at(x).r, t0, t1, c: THEME.gAlt, nom: 'r', u: UA, n: 260 }], lect: [] });
         const y2 = eje(0, 2 * o.a * 1.25, 8);
         const g2 = Object.assign({}, base, { tit: i18n.t('Suma de distancias r₁ + r₂ (ua)'), sub: i18n.t('siempre 2a'), y0: 0, y1: y2.v1, rejY: y2.rej, etY: y2.et,
-            series: [{ fn: () => 2 * o.a, t0, t1, c: THEME.gE, lab: '2a = ' + fx(2 * o.a, 2), ldy: -12, nom: 'r₁ + r₂', u: 'ua' }], lect: [] });
+            series: [{ fn: () => 2 * o.a, t0, t1, c: THEME.gE, lab: '2a = ' + fx(2 * o.a, 2), ldy: -12, nom: 'r₁ + r₂', u: UA }], lect: [] });
         return [g1, g2];
     }
     const yV = eje(0, o.at(0).v * 1.06, 8);
@@ -639,7 +642,7 @@ function grafSistema() {
     const sel = S.s.sel;
     const off = [[0, 0], [0, 0], [0, 0], [0, 0], [10, -4], [8, -12], [9, 0], [-66, 12]];
     const puntos = PLANETAS.map(([n, , a, Tp, , , col], i) => [a, Tp, i >= 4 || i === sel ? i18n.t(n) : '', col, i === sel, i === sel && i < 4 ? 12 : off[i][0], i === sel && i < 4 ? -30 : off[i][1]]);
-    const g1 = { tit: i18n.t('Periodo T (años) y semieje a (ua)'), sub: 'T² = a³', x0: 0, x1: 32, rejX: 4, etX: 8, ux: 'a (ua)', y0: 0, y1: 180, rejY: 30, etY: 60,
+    const g1 = { tit: i18n.t('Periodo T (años) y semieje a (ua)'), sub: 'T² = a³', x0: 0, x1: 32, rejX: 4, etX: 8, ux: i18n.t('a (ua)'), y0: 0, y1: 180, rejY: 30, etY: 60,
         series: [{ fn: (x) => Math.pow(x, 1.5), t0: 0, t1: 32, gris: true }], puntos, lect: [] };
     const g2 = { tit: i18n.t('T² / a³ de cada planeta'), sub: i18n.t('T en años, a en ua'), y0: 0, y1: 1.2, rejY: 0.2, etY: 0.4,
         barras: PLANETAS.map(([n, , a, Tp, , , col], i) => ({ lab: i18n.t(n).slice(0, 3), v: Tp * Tp / Math.pow(a, 3), c: i === sel ? '#ffd84a' : col, act: i === sel })),
@@ -652,11 +655,11 @@ function grafDobles() {
     const s = S.d.sis, Wd = ventana(12 * s.T), tx = Wd.tx, t0 = Wd.x0, t1 = Math.max(t0, tx);
     const exE = Math.floor(Math.log10(Math.max(Math.abs(s.ep), 1))) - 2, kE = Math.pow(10, exE);
     const ec = s.ec / kE, ep = s.ep / kE, et = ec + ep, yE = eje(ep * 1.12, ec * 1.5, 8);
-    const g1 = { x0: Wd.x0, x1: Wd.x1, rejX: Wd.rej, etX: Wd.et, ux: MODO.dobles.ux, cursor: tx, tiempo: true,
+    const g1 = { x0: Wd.x0, x1: Wd.x1, rejX: Wd.rej, etX: Wd.et, ux: i18n.t(MODO.dobles.ux), cursor: tx, tiempo: true,
         tit: i18n.t('Energía ({p} J)', { p: potencia(exE) }), sub: i18n.t('la total no cambia'), y0: yE.v0, y1: yE.v1, rejY: yE.rej, etY: yE.et, lect: [],
         series: t1 > t0 ? [{ fn: () => ec, t0, t1, c: THEME.gEc, lab: i18n.t('cinética'), nom: i18n.t('cinética'), u: potencia(exE) + ' J' },
             { fn: () => ep, t0, t1, c: THEME.gEp, lab: i18n.t('potencial'), ldy: -6, nom: i18n.t('potencial'), u: potencia(exE) + ' J' },
-            { fn: () => et, t0, t1, c: THEME.gE, lab: 'total', nom: 'total', u: potencia(exE) + ' J' }] : [] };
+            { fn: () => et, t0, t1, c: THEME.gE, lab: i18n.t('total'), nom: i18n.t('total'), u: potencia(exE) + ' J' }] : [] };
     const exF = Math.floor(Math.log10(s.F)), kF = Math.pow(10, exF), F = s.F / kF, yF = eje(0, F * 1.4, 6);
     const g2 = { tit: i18n.t('Fuerza sobre cada estrella ({p} N)', { p: potencia(exF) }), sub: i18n.t('iguales y opuestas'), y0: 0, y1: yF.v1, rejY: yF.rej, etY: yF.et, lect: [],
         barras: [{ lab: i18n.t('sobre la naranja'), v: F, c: '#ffab5c' }, { lab: i18n.t('sobre la azul'), v: F, c: '#8cc8ff' }], ref: { v: F, lab: i18n.t('iguales: {F}', { F: fx(F, 1) }) } };
@@ -957,7 +960,7 @@ function urlClase() {
 function notaEnlace() {
     const partes = [];
     if (S.modo === 'newton') partes.push(i18n.t('abrirá la bala de Newton disparada a {v} km/s', { v: fx(S.n.v0, 2) }));
-    else if (S.modo === 'kepler') partes.push(i18n.t('abrirá la {l} ley de Kepler con a = {a} ua y e = {e}', { l: ['', '1.ª', '2.ª', '3.ª'][S.k.ley], a: fx(S.k.a, 2), e: fx(S.k.e, 2) }));
+    else if (S.modo === 'kepler') partes.push(i18n.t('abrirá la {l} ley de Kepler con a = {a} ua y e = {e}', { l: i18n.t(['', '1.ª', '2.ª', '3.ª'][S.k.ley]), a: fx(S.k.a, 2), e: fx(S.k.e, 2) }));
     else if (S.modo === 'sistema') partes.push(i18n.t('abrirá el Sistema Solar con {p} elegido', { p: i18n.t(PLANETAS[S.s.sel][0]) }));
     else partes.push(i18n.t('abrirá las estrellas dobles con {a} y {b} M☉', { a: fx(S.d.m1, 1), b: fx(S.d.m2, 1) }));
     if (S.ritmo !== MODO[S.modo].ritmo) partes.push(i18n.t('a ritmo {r}', { r: RITMO_TXT[S.ritmo] || String(S.ritmo) }));
@@ -1022,11 +1025,11 @@ function mostrarInstante() {
 function actualizarInsignias() {
     const v = S.n.v0;
     $('val-v').textContent = i18n.t('{v} km/s', { v: fx(v, 2) }) + (LAY && LAY.movil ? '' : ' · ' + i18n.t('{n} km/h', { n: miles(v * 3600) }));
-    $('val-a').textContent = fx(S.k.a, 2) + ' ua';
+    $('val-a').textContent = fx(S.k.a, 2) + ' ' + UA;
     $('val-e').textContent = fx(S.k.e, 2);
     $('val-m1').textContent = i18n.t('{m} M☉', { m: fx(S.d.m1, 1) });
     $('val-m2').textContent = i18n.t('{m} M☉', { m: fx(S.d.m2, 1) });
-    $('val-d').textContent = fx(S.d.sep, 1) + ' ua';
+    $('val-d').textContent = fx(S.d.sep, 1) + ' ' + UA;
     $('val-zoom').textContent = S.s.zoom + ':1';
     document.querySelectorAll('#mandos input[type=range]').forEach(pintarRelleno);
 }
