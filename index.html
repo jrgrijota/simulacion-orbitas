@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Órbitas y Gravitación</title>
+    <title>Órbitas y gravitación — Simulación interactiva</title>
     <!-- Página pública de esta simulación: simulaciencia.es. Esta dirección (github.io) es la que carga la web dentro de un iframe; la canónica evita que los buscadores la indexen como página aparte. -->
-    <meta name="description" content="Mecánica orbital con la bala de cañón de Newton, el Sistema Solar, las leyes de Kepler y las estrellas binarias en una misma simulación.">
+    <meta name="description" content="La bala de cañón de Newton que cae alrededor de la Tierra, las tres leyes de Kepler, el Sistema Solar con datos reales y dos estrellas que giran juntas. Cámara lenta, paso a paso, gráficas y retos.">
     <link rel="canonical" id="canonical" href="https://simulaciencia.es/simulaciones/orbitas/">
     <script>(function(){var d={"en":"en/simulations/","ca":"ca/simulacions/","eu":"eu/simulazioak/","gl":"gl/simulacions/"}[new URLSearchParams(location.search).get('lang')];if(d)document.getElementById('canonical').href='https://simulaciencia.es/'+d+'orbitas/';})();</script>
     <script src="js/i18n-en.js"></script>
@@ -15,43 +15,264 @@
     <script src="js/i18n.js"></script>
     <script src="js/vendor/p5.min.js"></script>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/estilo-juego.css">
+    <link rel="stylesheet" href="css/escena-comun.css">
+    <link rel="stylesheet" href="css/escena.css">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <script src="js/estadisticas.js" data-sim="sim-orbitas"></script>
-    <script src="js/sello.js" data-contenedor="#canvas-holder" data-esquina="br"></script>
+    <!-- Sello simulaciencia.es: en escritorio, js/escena.js lo gira en vertical en el margen izquierdo de la escena; en móvil queda abajo -->
+    <script src="js/sello.js" data-contenedor="main.simulation-panel" data-esquina="bl"></script>
 </head>
-<body>
+<body class="modo-newton">
+    <!-- Tema guardado, antes de pintar: Pizarra (oscuro) por defecto; ?tema=simulaciencia|claro|oscuro|contraste manda -->
+    <script>(function(){var t=null;try{t=localStorage.getItem('sim-orbitas-tema');}catch(e){}var q={simulaciencia:'marca',marca:'marca',claro:'light',contraste:'contrast',oscuro:'dark'}[new URLSearchParams(location.search).get('tema')];if(q)t=q;var c=document.body.classList;if(t==='marca')c.add('theme-light','theme-marca');else if(t==='light'||t==='contrast')c.add('theme-'+t);})();</script>
 
-    <aside class="sidebar">
-        <div class="sidebar-inner">
-
-            <div class="sim-header">
-                <div class="sim-logo">🪐</div>
-                <div>
-                    <div class="sim-title">Órbitas y Gravitación</div>
-                    <div class="sim-subtitle">Mecánica Orbital · Newton · Kepler</div>
+    <!-- ── CABECERA COMÚN ─────────────────────────────────────── -->
+    <header class="barra-sup">
+        <div class="marca-sim">
+            <svg class="header-icon-svg" width="42" height="42" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs><radialGradient id="logo-sol" cx=".42" cy=".4" r=".7"><stop offset="0" stop-color="#fffbe2"/><stop offset=".45" stop-color="#ffe27a"/><stop offset=".85" stop-color="#ffb43c"/><stop offset="1" stop-color="#f08a1c"/></radialGradient></defs>
+                <rect x="1.2" y="1.2" width="37.6" height="37.6" rx="11" fill="#1f5d8c" stroke="#071a2b" stroke-width="2.4"/>
+                <ellipse cx="20" cy="20" rx="15" ry="8" fill="none" stroke="#cfe3f3" stroke-width="1.6" stroke-dasharray="3 2.5" transform="rotate(-24 20 20)"/>
+                <circle cx="20" cy="20" r="6.5" fill="url(#logo-sol)" stroke="#c4600e" stroke-width="1.2"/>
+                <circle cx="33" cy="14" r="3.6" fill="#4b9be0" stroke="#071a2b" stroke-width="1.3"/>
+            </svg>
+            <h1>Órbitas y gravitación</h1>
+        </div>
+        <div class="carril modos" role="tablist" aria-label="Modo">
+            <button type="button" class="carril-btn" data-modo="newton" role="tab" aria-selected="true"><span class="solo-ancho">Bala de Newton</span><span class="solo-movil">Newton</span></button>
+            <button type="button" class="carril-btn" data-modo="sistema" role="tab" aria-selected="false"><span class="solo-ancho">Sistema Solar</span><span class="solo-movil">Sol</span></button>
+            <button type="button" class="carril-btn" data-modo="kepler" role="tab" aria-selected="false"><span class="solo-ancho">Leyes de Kepler</span><span class="solo-movil">Kepler</span></button>
+            <button type="button" class="carril-btn" data-modo="dobles" role="tab" aria-selected="false"><span class="solo-ancho">Estrellas dobles</span><span class="solo-movil">Dobles</span></button>
+        </div>
+        <div class="botones-sup">
+            <button id="btn-ayuda" type="button" class="boton-suelto boton-redondo" aria-expanded="false" aria-controls="panel-ayuda" title="¿Qué se ve?" aria-label="¿Qué se ve?">?</button>
+            <button id="btn-retos" type="button" class="boton-suelto boton-retos" aria-expanded="false" aria-controls="panel-retos"><span aria-hidden="true">★</span> <span class="btn-retos-txt">Retos</span></button>
+            <button id="theme-btn" class="theme-btn" title="Ajustes" aria-label="Ajustes" aria-expanded="false">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58
+                    c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96
+                    c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84
+                    c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33
+                    c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58
+                    C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61
+                    l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94
+                    l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54
+                    c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32
+                    c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z
+                    M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+                </svg>
+            </button>
+            <div id="theme-panel" class="theme-panel" aria-hidden="true">
+                <p class="theme-panel-title">Vista</p>
+                <label class="check-row" for="check-vectores"><input type="checkbox" id="check-vectores" checked><span>Flechas de la velocidad y de la fuerza</span></label>
+                <label class="check-row" for="check-rotulos"><input type="checkbox" id="check-rotulos" checked><span>Rótulos sobre la escena</span></label>
+                <label class="check-row" for="check-sellos"><input type="checkbox" id="check-sellos" checked><span>Sellos en los momentos clave</span></label>
+                <p class="theme-panel-title">Tema visual</p>
+                <div class="theme-options">
+                    <button class="theme-opt" data-theme="marca"><span class="theme-swatch marca-swatch"></span>SimulaCiencia</button>
+                    <button class="theme-opt active" data-theme="dark"><span class="theme-swatch dark-swatch"></span>Oscuro</button>
+                    <button class="theme-opt" data-theme="light"><span class="theme-swatch light-swatch"></span>Claro</button>
+                    <button class="theme-opt" data-theme="contrast"><span class="theme-swatch contrast-swatch"></span>Alto contraste</button>
                 </div>
             </div>
+            <button id="btn-pantalla" type="button" class="boton-suelto boton-redondo" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa"><span aria-hidden="true">⛶</span></button>
+        </div>
+    </header>
 
-            <div class="card mode-card">
-                <select id="mode-select" aria-label="Modo de simulación">
-                    <option value="newton">Bala de Cañón de Newton</option>
-                    <option value="planets">Sistema Solar</option>
-                    <option value="kepler">Leyes de Kepler</option>
-                    <option value="binary">Estrellas Binarias</option>
-                </select>
+    <!-- ── FILA DE CONTEXTO: ejemplo o ley · frase · enlace y reiniciar ── -->
+    <div class="barra-sus">
+        <span class="barra-sus-label solo-newton" id="lbl-ejn">Ejemplo</span>
+        <div class="carril ejemplos-n solo-newton" role="radiogroup" aria-labelledby="lbl-ejn">
+            <button type="button" class="carril-btn" data-ejn="cae" role="radio" aria-checked="false" title="4,00 km/s">Cae</button>
+            <button type="button" class="carril-btn" data-ejn="circular" role="radio" aria-checked="false" title="6,89 km/s">Circular</button>
+            <button type="button" class="carril-btn" data-ejn="eliptica" role="radio" aria-checked="true" title="7,60 km/s">Elíptica</button>
+            <button type="button" class="carril-btn" data-ejn="escapa" role="radio" aria-checked="false" title="10,20 km/s">Escapa</button>
+        </div>
+        <span class="barra-sus-label solo-kepler" id="lbl-ley">Ley</span>
+        <div class="carril leyes solo-kepler" role="radiogroup" aria-labelledby="lbl-ley">
+            <button type="button" class="carril-btn" data-ley="1" role="radio" aria-checked="false">1.ª · elipse</button>
+            <button type="button" class="carril-btn" data-ley="2" role="radio" aria-checked="true">2.ª · áreas</button>
+            <button type="button" class="carril-btn" data-ley="3" role="radio" aria-checked="false">3.ª · periodo</button>
+        </div>
+        <span class="barra-sus-label solo-dobles" id="lbl-ejd">Ejemplo</span>
+        <div class="carril ejemplos-d solo-dobles" role="radiogroup" aria-labelledby="lbl-ejd">
+            <button type="button" class="carril-btn" data-ejd="iguales" role="radio" aria-checked="false">Gemelas</button>
+            <button type="button" class="carril-btn" data-ejd="doble" role="radio" aria-checked="true">Doble</button>
+            <button type="button" class="carril-btn" data-ejd="distintas" role="radio" aria-checked="false">Muy distintas</button>
+        </div>
+        <p id="frase" class="sus-info"></p>
+        <!-- Solo en el móvil: el transporte y el ritmo, aquí arriba (en escritorio van bajo la escena) -->
+        <div class="transporte solo-movil-b" role="group" aria-label="Reproducción">
+            <button type="button" class="boton-suelto boton-paso" data-accion="atras" aria-keyshortcuts="," aria-label="Paso atrás"><span aria-hidden="true">⏮</span></button>
+            <button type="button" class="boton-suelto boton-play" data-accion="play" aria-keyshortcuts="Space"><span class="ico-l" aria-hidden="true">❚❚</span><span class="txt-l"> Pausa</span></button>
+            <button type="button" class="boton-suelto boton-paso" data-accion="adelante" aria-keyshortcuts="." aria-label="Paso adelante"><span aria-hidden="true">⏭</span></button>
+        </div>
+        <div class="carril ritmo solo-movil-b" role="radiogroup" aria-label="Ritmo"></div>
+        <div class="acciones-sim">
+            <button type="button" class="boton-suelto boton-redondo solo-movil-b" data-reenvia="btn-ayuda" aria-label="¿Qué se ve?">?</button>
+            <button type="button" class="boton-suelto boton-redondo solo-movil-b boton-retos" data-reenvia="btn-retos" aria-label="Retos"><span aria-hidden="true">★</span></button>
+            <button id="btn-enlace" type="button" class="boton-suelto" aria-expanded="false" aria-controls="panel-enlace" title="Copia un enlace que abre la simulación tal como está ahora"><span aria-hidden="true">🔗</span><span class="solo-ancho"> Enlace para clase</span><span class="sr-only solo-movil">Enlace para clase</span></button>
+            <button id="btn-reiniciar" type="button" class="boton-suelto" aria-keyshortcuts="R" title="Volver al principio (tecla R)" aria-label="Reiniciar"><span aria-hidden="true">↺</span><span class="solo-ancho"> Reiniciar</span></button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <main class="simulation-panel">
+            <div id="escena" class="escena">
+                <div id="canvas-container"></div>
+                <!-- Mandos, en la franja de abajo de la tarjeta de la escena -->
+                <div id="mandos" class="mandos-lienzo mandos-cine">
+                    <div class="fila-uno">
+                        <div class="transporte solo-ancho-b" role="group" aria-label="Reproducción">
+                            <button type="button" class="boton-suelto boton-paso" data-accion="atras" aria-keyshortcuts="," aria-label="Paso atrás"><span aria-hidden="true">⏮</span></button>
+                            <button type="button" class="boton-suelto boton-play" data-accion="play" aria-keyshortcuts="Space"><span class="ico-l" aria-hidden="true">❚❚</span><span class="txt-l"> Pausa</span></button>
+                            <button type="button" class="boton-suelto boton-paso" data-accion="adelante" aria-keyshortcuts="." aria-label="Paso adelante"><span aria-hidden="true">⏭</span></button>
+                        </div>
+                        <span class="lbl-ritmo solo-ancho-b" id="lbl-ritmo">Ritmo</span>
+                        <div class="carril ritmo solo-ancho-b" role="radiogroup" aria-labelledby="lbl-ritmo"></div>
+                        <!-- Bala de Newton -->
+                        <button type="button" id="btn-disparar" class="boton-suelto boton-disparar solo-newton" aria-keyshortcuts="Enter"><span aria-hidden="true">●</span> Disparar</button>
+                        <!-- Kepler -->
+                        <label class="selector selector-ejemplo solo-kepler"><span>Ejemplo:</span><select id="sel-kepler" aria-label="Ejemplo"></select></label>
+                        <!-- Sistema Solar -->
+                        <div class="zoom-sis solo-sistema" role="group" aria-labelledby="lbl-zoom">
+                            <span class="lbl-ritmo" id="lbl-zoom">Zoom</span>
+                            <button type="button" class="boton-suelto boton-paso" id="zoom-menos" aria-label="Alejar">−</button>
+                            <output id="val-zoom" class="caja-valor">1:1</output>
+                            <button type="button" class="boton-suelto boton-paso" id="zoom-mas" aria-label="Acercar">+</button>
+                        </div>
+                        <!-- Estrellas dobles -->
+                        <button type="button" id="sw-flechas-d" class="interruptor solo-dobles" role="switch" aria-checked="true"><span class="pista-sw" aria-hidden="true"></span>Fuerzas y velocidades</button>
+                    </div>
+                    <!-- Bala de Newton: rapidez de disparo -->
+                    <div class="fila-dos solo-newton">
+                        <div class="fila-sl sl-ancho">
+                            <div class="fila-slider"><label for="sl-v">Rapidez de disparo</label><span class="valor-slider mag-v" id="val-v">7,60 km/s</span></div>
+                            <div class="pista-marcas">
+                                <input type="range" id="sl-v" min="0.6" max="11.5" value="7.6" step="0.01">
+                                <span class="marca-sl mc-circ" id="marca-circ" aria-hidden="true">circular</span>
+                                <span class="marca-sl mc-esc" id="marca-esc" aria-hidden="true">escapa</span>
+                            </div>
+                            <div class="slider-bounds"><span>0,6 km/s</span><span>11,5 km/s</span></div>
+                        </div>
+                        <button type="button" id="sw-estela" class="interruptor" role="switch" aria-checked="true"><span class="pista-sw" aria-hidden="true"></span>Estela y marcas</button>
+                    </div>
+                    <!-- Kepler: semieje y excentricidad -->
+                    <div class="fila-dos solo-kepler">
+                        <div class="fila-sl">
+                            <div class="fila-slider"><label for="sl-a">Semieje mayor a</label><span class="valor-slider" id="val-a">1,00 ua</span></div>
+                            <input type="range" id="sl-a" min="0.35" max="1.3" value="1" step="0.01">
+                            <div class="slider-bounds"><span>0,35 ua</span><span>1,30 ua</span></div>
+                        </div>
+                        <div class="fila-sl">
+                            <div class="fila-slider"><label for="sl-e">Excentricidad e</label><span class="valor-slider" id="val-e">0,60</span></div>
+                            <input type="range" id="sl-e" min="0" max="0.9" value="0.6" step="0.01">
+                            <div class="slider-bounds"><span>0 (círculo)</span><span>0,90</span></div>
+                        </div>
+                        <button type="button" id="sw-tierra" class="interruptor" role="switch" aria-checked="true"><span class="pista-sw" aria-hidden="true"></span>Órbita de la Tierra</button>
+                    </div>
+                    <!-- Sistema Solar: planeta elegido -->
+                    <div class="fila-dos solo-sistema">
+                        <span class="lbl-ritmo lbl-planeta" id="lbl-planeta">Planeta</span>
+                        <div class="carril planetas" role="radiogroup" aria-labelledby="lbl-planeta"></div>
+                    </div>
+                    <p class="nota-mando solo-sistema solo-ancho-b">También se elige tocando el planeta en el cielo.</p>
+                    <!-- Estrellas dobles: masas y separación -->
+                    <div class="fila-dos solo-dobles tres">
+                        <div class="fila-sl">
+                            <div class="fila-slider"><label for="sl-m1">Masa de la naranja</label><span class="valor-slider mag-s1" id="val-m1">2,0 M☉</span></div>
+                            <input type="range" id="sl-m1" min="0.5" max="5" value="2" step="0.1">
+                            <div class="slider-bounds"><span>0,5 M☉</span><span>5,0 M☉</span></div>
+                        </div>
+                        <div class="fila-sl">
+                            <div class="fila-slider"><label for="sl-m2">Masa de la azul</label><span class="valor-slider mag-s2" id="val-m2">1,0 M☉</span></div>
+                            <input type="range" id="sl-m2" min="0.5" max="5" value="1" step="0.1">
+                            <div class="slider-bounds"><span>0,5 M☉</span><span>5,0 M☉</span></div>
+                        </div>
+                        <div class="fila-sl">
+                            <div class="fila-slider"><label for="sl-d">Separación</label><span class="valor-slider" id="val-d">1,6 ua</span></div>
+                            <input type="range" id="sl-d" min="0.8" max="3" value="1.6" step="0.1">
+                            <div class="slider-bounds"><span>0,8 ua</span><span>3,0 ua</span></div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Instante: − valor + sobre la tarjeta de las gráficas; con el teclado, también el deslizador oculto -->
+                <div id="instante" class="instante-caja">
+                    <span class="instante-lab" aria-hidden="true">Instante</span>
+                    <button type="button" id="btn-menos" class="boton-suelto" aria-label="Retroceder" title="Retroceder">−</button>
+                    <output id="val-instante" for="slider-instante">0 min</output>
+                    <button type="button" id="btn-mas" class="boton-suelto" aria-label="Avanzar" title="Avanzar">+</button>
+                    <label class="sr-only" for="slider-instante">Instante</label>
+                    <input type="range" id="slider-instante" class="sr-only" min="0" max="1000" value="0" step="1">
+                </div>
+                <!-- Ampliar cada gráfica sobre la escena (y ✕ para volver; también Esc) -->
+                <button type="button" id="zoom-g1" class="boton-zoom" aria-pressed="false" aria-label="Ampliar la primera gráfica" title="Ampliar">⤢</button>
+                <button type="button" id="zoom-g2" class="boton-zoom" aria-pressed="false" aria-label="Ampliar la segunda gráfica" title="Ampliar">⤢</button>
+                <button type="button" id="zoom-cerrar" class="boton-zoom boton-zoom-cerrar" aria-label="Volver a la escena" title="Volver a la escena (Esc)" hidden>✕</button>
             </div>
+            <div id="anuncio" class="sr-only" aria-live="polite"></div>
+        </main>
+    </div>
 
-            <div id="mode-ui"></div>
+    <!-- ── ENLACE PARA CLASE ── -->
+    <div id="panel-enlace" class="panel-flotante panel-enlace" hidden>
+        <div class="panel-cab"><h2 id="enlace-titulo">Enlace para clase</h2><button type="button" class="boton-cerrar" data-cerrar="panel-enlace" aria-label="Cerrar">✕</button></div>
+        <label class="sr-only" for="enlace-url">Enlace</label>
+        <input type="text" id="enlace-url" class="enlace-url" readonly>
+        <p id="enlace-nota" class="nota"></p>
+        <div class="retos-botones"><button type="button" id="btn-copiar-enlace" class="boton-suelto">Copiar otra vez</button></div>
+    </div>
 
+    <!-- ── AYUDA ── -->
+    <div id="panel-ayuda" class="panel-flotante panel-ayuda" hidden>
+        <div class="panel-cab"><h2>¿Qué se ve?</h2><button type="button" class="boton-cerrar" data-cerrar="panel-ayuda" aria-label="Cerrar">✕</button></div>
+        <p class="solo-newton" data-i18n="intro-newton">Newton imaginó un cañón en lo alto de una montaña altísima. La bala siempre <strong>cae</strong> hacia el centro de la Tierra, pero si va muy deprisa, el suelo se curva antes de que llegue: cae <strong>alrededor</strong> de la Tierra. Eso es una órbita. No hay aire: solo actúa la gravedad.</p>
+        <p class="solo-sistema" data-i18n="intro-sistema">Los ocho planetas con sus distancias y periodos reales. Para que quepan, las distancias se dibujan con la raíz cuadrada (la escala está comprimida) y los tamaños no están a escala.</p>
+        <p class="solo-kepler" data-i18n="intro-kepler">Un planeta alrededor del Sol, en ua (distancia media Tierra‑Sol) y años. Elige la ley: la <strong>1.ª</strong> (la órbita es una elipse con el Sol en un foco), la <strong>2.ª</strong> (áreas iguales en tiempos iguales) o la <strong>3.ª</strong> (T² = a³).</p>
+        <p class="solo-dobles" data-i18n="intro-dobles">Dos estrellas se atraen con fuerzas iguales y opuestas y giran juntas alrededor de su <strong>centro de masas</strong>. Las masas, en masas solares (M☉).</p>
+        <div class="card">
+            <div class="formula"><span class="formula-name">v</span><span data-i18n="qr-v">flecha verde: la velocidad, siempre tangente al camino</span></div>
+            <div class="formula"><span class="formula-name">P · F</span><span data-i18n="qr-f">flecha rosa: la fuerza de la gravedad, siempre hacia el otro cuerpo</span></div>
+            <div class="formula"><span class="formula-name">ua</span><span data-i18n="qr-ua">unidad astronómica: 1 ua ≈ 150 millones de km</span></div>
+        </div>
+        <h3 class="ayuda-sub">Ideas que suelen confundir</h3>
+        <ul class="key-ideas">
+            <li data-i18n="idea-gravedad">«En órbita no hay gravedad.» Sí la hay: a la altura de la bala la gravedad es más de la mitad que en el suelo. La bala no flota: <strong>cae todo el rato</strong>, pero sin llegar nunca al suelo.</li>
+            <li data-i18n="idea-motor">«Hace falta un motor para seguir girando.» No: sin aire, nada la frena. La fuerza de la gravedad solo <strong>curva</strong> el camino.</li>
+            <li data-i18n="idea-centro">«El Sol está en el centro de la elipse.» Está en un <strong>foco</strong>. El otro foco está vacío.</li>
+            <li data-i18n="idea-rapidez">«Un planeta va siempre igual de rápido.» Va más rápido cerca del Sol (perihelio) y más despacio lejos (afelio).</li>
+            <li data-i18n="idea-lejos">«Los planetas lejanos solo tardan más porque su camino es más largo.» También <strong>van más despacio</strong>: Neptuno va a 5 km/s; la Tierra, a 30 km/s.</li>
+            <li data-i18n="idea-fuerza">«La estrella grande atrae más a la pequeña que al revés.» Las dos fuerzas son <strong>iguales y opuestas</strong>; la pequeña se mueve más porque, con la misma fuerza, acelera más.</li>
+        </ul>
+        <p class="nota">Teclado: barra espaciadora (seguir o pausar), <kbd>,</kbd> y <kbd>.</kbd> (paso atrás o adelante), <kbd>Intro</kbd> (disparar), <kbd>R</kbd> (reiniciar) y <kbd>Esc</kbd> (cerrar).</p>
+    </div>
+
+    <!-- ── RETOS (ocultos por defecto) ──────────────────── -->
+    <aside id="panel-retos" class="panel-retos" hidden aria-labelledby="titulo-retos">
+        <div class="panel-cab"><h2 id="titulo-retos">Retos <small id="retos-modo" class="retos-modo"></small></h2><button type="button" class="boton-cerrar" data-cerrar="panel-retos" aria-label="Cerrar">✕</button></div>
+        <ol id="lista-retos" class="lista-retos"></ol>
+        <p class="nota">Se guardan en este navegador, sin enviar nada a ningún sitio.</p>
+        <div class="retos-botones">
+            <button type="button" id="btn-borrar" class="boton-suelto boton-peligro">↺ Borrar lo conseguido</button>
+        </div>
+        <div id="confirmar-borrar" class="confirmar" hidden>
+            <p>¿Borrar los retos conseguidos en este navegador?</p>
+            <div class="retos-botones">
+                <button type="button" id="btn-borrar-si" class="boton-suelto boton-peligro">Sí, borrar</button>
+                <button type="button" id="btn-borrar-no" class="boton-suelto">Cancelar</button>
+            </div>
         </div>
     </aside>
 
-    <div id="canvas-holder">
-        <div id="sim-frame"></div>
-    </div>
-
+    <script src="js/escena-comun.js"></script>
+    <script src="js/arranque-comun.js"></script>
+    <script src="js/dibujo-comun.js"></script>
     <script src="js/parametros.js"></script>
-
-    <script src="js/sketch.js"></script>
+    <script src="js/retos-comun.js"></script>
+    <script src="js/fisica.js"></script>
+    <script src="js/retos.js"></script>
+    <script src="js/dibujo.js"></script>
+    <script src="js/escena.js"></script>
 </body>
 </html>
