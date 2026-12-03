@@ -1102,8 +1102,10 @@ function recalcular() {
 
 // ═════════ ENLACE PARA CLASE ═════════
 const sinTildes = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-function urlClase() {
-    const p = new URLSearchParams(), num = (v) => String(+(+v).toFixed(3));
+// Los mismos nombres que lee aplicarParametrosUrl; la ruta y el panel los pone js/escena-comun.js (apartado 11).
+// El ritmo, la pausa y t son de esta escena (TIEMPO.ui es null: la pieza común no añade nada).
+function parametrosClase(p) {
+    const num = (v) => String(+(+v).toFixed(3));
     p.set('modo', S.modo);
     if (S.modo === 'newton') { p.set('velocidad', num(S.n.v0)); if (!S.n.estela) p.set('estela', '0'); }
     if (S.modo === 'kepler') { p.set('ley', String(S.k.ley)); p.set('a', num(S.k.a)); p.set('e', num(S.k.e)); if (!S.k.tierra) p.set('tierra', '0'); }
@@ -1111,26 +1113,14 @@ function urlClase() {
     if (S.modo === 'dobles') { p.set('m1', num(S.d.m1)); p.set('m2', num(S.d.m2)); p.set('separacion', num(S.d.sep)); if (!S.d.flechas) p.set('flechas', '0'); }
     if (S.ritmo !== MODO[S.modo].ritmo) p.set('ritmo', String(S.ritmo));
     if (S.t > 0) { p.set('t', S.modo === 'newton' ? num(S.t / 60) : num(S.t)); if (S.estado !== 'marcha') p.set('pausa', '1'); }
-    return 'https://simulaciencia.es/simulaciones/orbitas/?' + p.toString();
 }
-function notaEnlace() {
-    const partes = [];
-    if (S.modo === 'newton') partes.push(i18n.t('abrirá la bala de Newton disparada a {v} km/s', { v: fx(S.n.v0, 2) }));
-    else if (S.modo === 'kepler') partes.push(i18n.t('abrirá la {l} ley de Kepler con a = {a} ua y e = {e}', { l: i18n.t(['', '1.ª', '2.ª', '3.ª'][S.k.ley]), a: fx(S.k.a, 2), e: fx(S.k.e, 2) }));
-    else if (S.modo === 'sistema') partes.push(i18n.t('abrirá el Sistema Solar con {p} elegido', { p: i18n.t(PLANETAS[S.s.sel][0]) }));
-    else partes.push(i18n.t('abrirá las estrellas dobles con {a} y {b} M☉', { a: fx(S.d.m1, 1), b: fx(S.d.m2, 1) }));
+function notaClase(partes) {
+    if (S.modo === 'newton') partes.push(i18n.t('la bala de Newton disparada a {v} km/s', { v: fx(S.n.v0, 2) }));
+    else if (S.modo === 'kepler') partes.push(i18n.t('la {l} ley de Kepler con a = {a} ua y e = {e}', { l: i18n.t(['', '1.ª', '2.ª', '3.ª'][S.k.ley]), a: fx(S.k.a, 2), e: fx(S.k.e, 2) }));
+    else if (S.modo === 'sistema') partes.push(i18n.t('el Sistema Solar con {p} elegido', { p: i18n.t(PLANETAS[S.s.sel][0]) }));
+    else partes.push(i18n.t('las estrellas dobles con {a} y {b} M☉', { a: fx(S.d.m1, 1), b: fx(S.d.m2, 1) }));
     if (S.ritmo !== MODO[S.modo].ritmo) partes.push(i18n.t('a ritmo {r}', { r: RITMO_TXT[S.ritmo] || String(S.ritmo) }));
     if (S.t > 0) partes.push(i18n.t(S.estado !== 'marcha' ? 'en pausa en t = {t}' : 'desde t = {t}', { t: MODO[S.modo].fmt(S.t) }));
-    return i18n.t('Pégalo en el aula virtual o en la ficha: {p}.', { p: partes.join(', ') });
-}
-function abrirEnlace() {
-    const url = urlClase();
-    $('enlace-url').value = url;
-    $('enlace-nota').textContent = notaEnlace();
-    const marcarCopiado = (ok) => { $('enlace-titulo').textContent = ok ? '✓ ' + i18n.t('Enlace copiado: abre la simulación tal como está ahora') : i18n.t('Enlace para clase: abre la simulación tal como está ahora'); };
-    marcarCopiado(false);
-    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => marcarCopiado(true), () => marcarCopiado(false)); } catch (e) { /* nada */ }
-    anunciar({ tag: 'enlace-' + Date.now(), txt: i18n.t('Enlace para clase preparado.') });
 }
 
 // ═════════ BUCLE ═════════
@@ -1418,9 +1408,7 @@ function iniciarEventos(cv) {
     $('zoom-cerrar').addEventListener('click', () => { if (S.zoom) ampliar(S.zoom); });
     // paneles
     iniciarPopover('btn-ayuda', 'panel-ayuda');
-    iniciarPopover('btn-enlace', 'panel-enlace');
-    $('btn-enlace').addEventListener('click', () => { if (!$('panel-enlace').hidden) abrirEnlace(); });
-    $('btn-copiar-enlace').addEventListener('click', () => { $('enlace-url').select(); try { navigator.clipboard.writeText($('enlace-url').value); } catch (e) { /* nada */ } $('enlace-titulo').textContent = '✓ ' + i18n.t('Enlace copiado: abre la simulación tal como está ahora'); });
+    iniciarEnlaceClase({ ruta: 'orbitas', parametros: parametrosClase, nota: notaClase });
     document.querySelectorAll('[data-reenvia]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); $(b.dataset.reenvia).click(); }));
     // teclado: espacio (seguir o pausar), «,» y «.» (paso a paso), Intro (disparar), R (reiniciar), Esc (gráfica ampliada)
     document.addEventListener('keydown', (e) => {

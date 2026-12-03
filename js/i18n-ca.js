@@ -405,14 +405,13 @@ window.I18N_CA = {
     '{p}: a = {a} ua, T = {T} años.': '{p}: a = {a} UA, T = {T} anys.',
 
     // Enlace para clase
-    'abrirá la bala de Newton disparada a {v} km/s': 'obrirà la bala de Newton disparada a {v} km/s',
-    'abrirá la {l} ley de Kepler con a = {a} ua y e = {e}': 'obrirà la {l} llei de Kepler amb a = {a} UA i e = {e}',
-    'abrirá el Sistema Solar con {p} elegido': 'obrirà el Sistema Solar amb {p} triat',
-    'abrirá las estrellas dobles con {a} y {b} M☉': 'obrirà les estrelles binàries amb {a} i {b} M☉',
+    'la bala de Newton disparada a {v} km/s': 'la bala de Newton disparada a {v} km/s',
+    'la {l} ley de Kepler con a = {a} ua y e = {e}': 'la {l} llei de Kepler amb a = {a} UA i e = {e}',
+    'el Sistema Solar con {p} elegido': 'el Sistema Solar amb {p} triat',
+    'las estrellas dobles con {a} y {b} M☉': 'les estrelles binàries amb {a} i {b} M☉',
     'a ritmo {r}': 'a ritme {r}',
     'en pausa en t = {t}': 'en pausa a t = {t}',
     'desde t = {t}': 'des de t = {t}',
-    'Pégalo en el aula virtual o en la ficha: {p}.': 'Enganxa-ho a l\'aula virtual o a la fitxa: {p}.',
     'Enlace copiado: abre la simulación tal como está ahora': 'Enllaç copiat: obre la simulació tal com és ara',
     'Enlace para clase: abre la simulación tal como está ahora': 'Enllaç per a classe: obre la simulació tal com és ara',
     'Enlace para clase preparado.': 'Enllaç per a classe preparat.',

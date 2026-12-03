@@ -405,14 +405,13 @@ window.I18N_EN = {
     '{p}: a = {a} ua, T = {T} años.': '{p}: a = {a} AU, T = {T} years.',
 
     // Enlace para clase
-    'abrirá la bala de Newton disparada a {v} km/s': 'will open Newton’s cannonball fired at {v} km/s',
-    'abrirá la {l} ley de Kepler con a = {a} ua y e = {e}': 'will open Kepler’s {l} law with a = {a} AU and e = {e}',
-    'abrirá el Sistema Solar con {p} elegido': 'will open the Solar System with {p} chosen',
-    'abrirá las estrellas dobles con {a} y {b} M☉': 'will open the binary stars with {a} and {b} M☉',
+    'la bala de Newton disparada a {v} km/s': 'Newton’s cannonball fired at {v} km/s',
+    'la {l} ley de Kepler con a = {a} ua y e = {e}': 'Kepler’s {l} law with a = {a} AU and e = {e}',
+    'el Sistema Solar con {p} elegido': 'the Solar System with {p} chosen',
+    'las estrellas dobles con {a} y {b} M☉': 'the binary stars with {a} and {b} M☉',
     'a ritmo {r}': 'at rate {r}',
     'en pausa en t = {t}': 'paused at t = {t}',
     'desde t = {t}': 'from t = {t}',
-    'Pégalo en el aula virtual o en la ficha: {p}.': 'Paste it into the virtual classroom or the worksheet: {p}.',
     'Enlace copiado: abre la simulación tal como está ahora': 'Link copied: it opens the simulation just as it is now',
     'Enlace para clase: abre la simulación tal como está ahora': 'Class link: it opens the simulation just as it is now',
     'Enlace para clase preparado.': 'Class link ready.',

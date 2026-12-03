@@ -405,14 +405,13 @@ window.I18N_GL = {
     '{p}: a = {a} ua, T = {T} años.': '{p}: a = {a} ua, T = {T} anos.',
 
     // Enlace para clase
-    'abrirá la bala de Newton disparada a {v} km/s': 'abrirá a bala de Newton disparada a {v} km/s',
-    'abrirá la {l} ley de Kepler con a = {a} ua y e = {e}': 'abrirá a {l} lei de Kepler con a = {a} ua e e = {e}',
-    'abrirá el Sistema Solar con {p} elegido': 'abrirá o Sistema Solar con {p} escollido',
-    'abrirá las estrellas dobles con {a} y {b} M☉': 'abrirá as estrelas binarias con {a} e {b} M☉',
+    'la bala de Newton disparada a {v} km/s': 'a bala de Newton disparada a {v} km/s',
+    'la {l} ley de Kepler con a = {a} ua y e = {e}': 'a {l} lei de Kepler con a = {a} ua e e = {e}',
+    'el Sistema Solar con {p} elegido': 'o Sistema Solar con {p} escollido',
+    'las estrellas dobles con {a} y {b} M☉': 'as estrelas binarias con {a} e {b} M☉',
     'a ritmo {r}': 'a ritmo {r}',
     'en pausa en t = {t}': 'en pausa en t = {t}',
     'desde t = {t}': 'desde t = {t}',
-    'Pégalo en el aula virtual o en la ficha: {p}.': 'Pégao na aula virtual ou na ficha: {p}.',
     'Enlace copiado: abre la simulación tal como está ahora': 'Ligazón copiada: abre a simulación tal como está agora',
     'Enlace para clase: abre la simulación tal como está ahora': 'Ligazón para a aula: abre a simulación tal como está agora',
     'Enlace para clase preparado.': 'Ligazón para a aula preparada.',
