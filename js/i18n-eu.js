@@ -405,14 +405,13 @@ window.I18N_EU = {
     '{p}: a = {a} ua, T = {T} años.': '{p}: a = {a} UA, T = {T} urte.',
 
     // Enlace para clase
-    'abrirá la bala de Newton disparada a {v} km/s': 'Newtonen bala {v} km/s-ko lastertasunean jaurtita irekiko du',
-    'abrirá la {l} ley de Kepler con a = {a} ua y e = {e}': 'Keplerren {l} legea irekiko du, a = {a} UA eta e = {e} balioekin',
-    'abrirá el Sistema Solar con {p} elegido': 'Eguzki-sistema irekiko du, {p} aukeratuta',
-    'abrirá las estrellas dobles con {a} y {b} M☉': 'izar bitarrak irekiko ditu, {a} eta {b} M☉-rekin',
+    'la bala de Newton disparada a {v} km/s': 'Newtonen bala {v} km/s-ko lastertasunean jaurtita',
+    'la {l} ley de Kepler con a = {a} ua y e = {e}': 'Keplerren {l} legea, a = {a} UA eta e = {e} balioekin',
+    'el Sistema Solar con {p} elegido': 'Eguzki-sistema, {p} aukeratuta',
+    'las estrellas dobles con {a} y {b} M☉': 'izar bitarrak, {a} eta {b} M☉-rekin',
     'a ritmo {r}': '{r} erritmoan',
     'en pausa en t = {t}': 'pausan, t = {t}',
     'desde t = {t}': 't = {t}-tik aurrera',
-    'Pégalo en el aula virtual o en la ficha: {p}.': 'Itsatsi ezazu ikasgela birtualean edo fitxan: {p}.',
     'Enlace copiado: abre la simulación tal como está ahora': 'Esteka kopiatu da: simulazioa oraingo egoeran irekitzen du',
     'Enlace para clase: abre la simulación tal como está ahora': 'Ikasgelarako esteka: simulazioa oraingo egoeran irekitzen du',
     'Enlace para clase preparado.': 'Ikasgelarako esteka prest.',

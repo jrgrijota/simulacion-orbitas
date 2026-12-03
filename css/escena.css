@@ -122,20 +122,6 @@ body.theme-contrast .mandos-cine .mag-a { color: #ff7777 !important; }
 .tabla-valores th { position: sticky; top: 0; background: var(--hundido); color: var(--muted); font-weight: 700; padding: 6px 8px; text-align: right; }
 .tabla-valores td { padding: 3px 8px; text-align: right; color: var(--text); border-top: 1px solid var(--line); }
 .panel-ayuda kbd { font: 600 .85rem var(--font-fun); padding: 0 5px; border: 1.5px solid var(--line); border-radius: 5px; background: var(--hundido); color: var(--title); }
-.panel-enlace {
-    position: fixed; z-index: 60; top: 118px; right: 18px; width: min(690px, calc(100vw - 24px));
-    border-radius: 18px; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 10px;
-    border: 2px solid var(--accent) !important; background: var(--panel);
-}
-.panel-enlace .panel-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.panel-enlace .panel-cab h2 { font: 700 1.05rem var(--font-fun) !important; margin: 0; padding: 0; color: var(--title); }
-.enlace-url {
-    width: 100%; height: 40px; padding: 0 12px; border-radius: 8px; border: 1.5px solid var(--line);
-    background: var(--hundido); color: var(--text); font: 500 .92rem system-ui, sans-serif;
-}
-.panel-enlace .nota { margin: 0; color: var(--muted); font-size: .9rem; }
-.panel-enlace .retos-botones { justify-content: flex-end; }
-.panel-enlace .retos-botones .boton-suelto { flex: none; }
 
 /* El lienzo: la línea del instante se arrastra en horizontal; en vertical se desplaza la página */
 #canvas-container canvas { touch-action: pan-y; }
@@ -172,7 +158,6 @@ body.theme-contrast .mandos-cine .mag-a { color: #ff7777 !important; }
     .acciones-sim .boton-redondo, .acciones-sim #btn-enlace, .acciones-sim #btn-reiniciar { min-width: 40px; width: 40px; padding: 0; }
     .acciones-sim .selector-ejemplo { flex: 1; min-width: 0; padding-left: 12px; }
     .acciones-sim .selector-ejemplo select { width: 100%; }
-    .panel-enlace { top: 64px; }
     .mandos-cine .fila-uno { flex-wrap: wrap; gap: calc(var(--u) * 10); }
     .mandos-cine .fila-dos { grid-template-columns: 1fr; gap: calc(var(--u) * 10); }
     .mandos-cine .slider-bounds { display: none; }
