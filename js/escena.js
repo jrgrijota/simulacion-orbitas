@@ -639,7 +639,7 @@ function panelDobles() {
         i18n.t('Masas iguales: recorren el mismo círculo, una enfrente de la otra y a la misma rapidez. Las fuerzas son iguales y opuestas.'), datos);
     const naranja = s.m1 > s.m2, k = naranja ? s.m1 / s.m2 : s.m2 / s.m1, quien = i18n.t(naranja ? 'La naranja' : 'La azul');
     const msg = Math.abs(k - 2) < 0.05 ? i18n.t('{q} tiene el doble de masa: su círculo es la mitad. Las fuerzas son iguales; la ligera acelera el doble.', { q: quien })
-        : i18n.t('{q} tiene {k} veces más masa: su círculo es {k} veces más pequeño. Las fuerzas son iguales; la ligera acelera {k} veces más.', { q: quien, k: fx(k, 1) });
+        : i18n.t('{q} tiene {k} veces más masa: su círculo es {k} veces más pequeño. Las fuerzas son iguales; la ligera acelera {k} veces más.', { q: quien, k: fx(k, Math.abs(k - Math.round(k)) < 0.05 ? 0 : 1) });
     return r6(i18n.t('GIRAN JUNTAS'), THEME.cam, i18n.t('alrededor del centro de masas'), msg, datos);
 }
 function dibujarPanel() {
