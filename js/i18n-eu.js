@@ -272,6 +272,7 @@ window.I18N_EU = {
 
     // Escena: Sistema Solar y estrellas dobles
     'Tamaños de los planetas y del Sol no a escala': 'Planeten eta Eguzkiaren tamainak ez daude eskalan',
+    'Tamaños no a escala': 'Tamainak ez daude eskalan',
     'escala comprimida: más lejos de lo que parece': 'eskala konprimitua: ematen duena baino urrunago',
     'centro de masas': 'masa-zentroa',
     'estrellas mucho más grandes que a escala': 'izarrak eskalakoak baino askoz handiagoak',

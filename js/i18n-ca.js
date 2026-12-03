@@ -272,6 +272,7 @@ window.I18N_CA = {
 
     // Escena: Sistema Solar y estrellas dobles
     'Tamaños de los planetas y del Sol no a escala': 'Mides dels planetes i del Sol no a escala',
+    'Tamaños no a escala': 'Mides no a escala',
     'escala comprimida: más lejos de lo que parece': 'escala comprimida: més lluny del que sembla',
     'centro de masas': 'centre de masses',
     'estrellas mucho más grandes que a escala': 'estrelles molt més grans que a escala',

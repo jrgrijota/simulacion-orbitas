@@ -139,9 +139,13 @@ function anillo(x, y, r) {
 }
 // Rótulo gris de la escena (qué está a escala y qué no)
 function rotuloEsc(x, y, t, fs = 13.5) {
-    const w = anchoT(t, { fs, sys: true }) + 22, h = fs + 12;
-    forma(R(x, y, w, h, h / 2), { f: '#0b2236', fo: 0.72 });
-    T(x + 11, y + fs + 3.5, t, { fs, c: CF.rotulo, sys: true });
+    // En el móvil, el cronómetro ocupa la esquina de arriba a la derecha: si el rótulo no cabe a su izquierda, se parte en dos líneas
+    const ow = { fs, sys: true }, maxW = LAY && LAY.movil ? LAY.mundo.w - x - 82 : Infinity;
+    let lin = [t];
+    if (anchoT(t, ow) + 22 > maxW) lin = partir(t, maxW - 22, ow);
+    const w = Math.max(...lin.map(l => anchoT(l, ow))) + 22, lh = letraLegible(fs) * 1.25, h = lin.length === 1 ? fs + 12 : lh * lin.length + 10;
+    forma(R(x, y, w, h, Math.min(h / 2, 15)), { f: '#0b2236', fo: 0.72 });
+    lin.forEach((l, i) => T(x + 11, lin.length === 1 ? y + fs + 3.5 : y + 5 + lh * (i + 0.8), l, { fs, c: CF.rotulo, sys: true }));
     return w;
 }
 // Aviso rojo: la escala de distancias está comprimida
@@ -318,7 +322,10 @@ const BASE_PL = {
     marte: ['#ffb08a', '#d0603a', '#7e2c18'], jupiter: ['#f6e3c4', '#d8b48a', '#9c7350'], saturno: ['#fbefc9', '#e3cc8e', '#a98a52'],
     urano: ['#e2fbff', '#9fe0ea', '#5aa3b4'], neptuno: ['#9fc4ff', '#3f6fe0', '#1d3a94'], roca: ['#e7dccb', '#b49a7a', '#6d5a44'],
 };
-function planeta(tipo, x, y, r, sx, sy) {
+// parte: 'todo' (el planeta entero), o por capas para los sprites: 'A' (anillo de atrás, sombra y cuerpo),
+// 'B' (cara en sombra) y 'C' (brillo, contorno y anillo de delante)
+function planeta(tipo, x, y, r, sx, sy, parte = 'todo') {
+    const pA = parte === 'todo' || parte === 'A', pB = parte === 'todo' || parte === 'B', pC = parte === 'todo' || parte === 'C';
     const a = Math.atan2(y - sy, x - sx), dx = Math.cos(a) * r, dy = Math.sin(a) * r, base = BASE_PL[tipo];
     const anilloS = (delante) => {
         const rx = r * 2.15, ry = r * 0.62;
@@ -329,37 +336,39 @@ function planeta(tipo, x, y, r, sx, sy) {
             forma(arco(0.86), { s: '#8a744a', sw: 1.2 });
         });
     };
-    if (tipo === 'saturno') anilloS(false);
-    forma(E(x + 1.5, y + 2, r, r), { f: INK, op: 0.45 });
+    if (pA && tipo === 'saturno') anilloS(false);
+    if (pA) forma(E(x + 1.5, y + 2, r, r), { f: INK, op: 0.45 });
     recortar(E(x, y, r, r), () => {
-        forma(E(x, y, r, r), { f: radial(x - 0.28 * r, y - 0.36 * r, 1.6 * r, [[0, base[0]], [0.55, base[1]], [1, base[2]]]) });
-        if (tipo === 'jupiter' || tipo === 'saturno') {
-            const bs = tipo === 'jupiter' ? [[-0.55, 0.14, '#b98b5f'], [-0.22, 0.18, '#c99a6c'], [0.12, 0.16, '#a8784f'], [0.42, 0.12, '#c49a70'], [0.68, 0.1, '#b08560']]
-                : [[-0.4, 0.12, '#d9c08a'], [0.05, 0.14, '#cdb07a'], [0.45, 0.1, '#d6bd86']];
-            bs.forEach(([o, h, c]) => forma(R(x - r, y + o * r, 2 * r, h * r), { f: c, op: 0.85 }));
-            if (tipo === 'jupiter') forma(E(x + r * 0.28, y + r * 0.3, r * 0.2, r * 0.12), { f: '#c8553a', s: '#8a3424', sw: 1 });
+        if (pA) {
+            forma(E(x, y, r, r), { f: radial(x - 0.28 * r, y - 0.36 * r, 1.6 * r, [[0, base[0]], [0.55, base[1]], [1, base[2]]]) });
+            if (tipo === 'jupiter' || tipo === 'saturno') {
+                const bs = tipo === 'jupiter' ? [[-0.55, 0.14, '#b98b5f'], [-0.22, 0.18, '#c99a6c'], [0.12, 0.16, '#a8784f'], [0.42, 0.12, '#c49a70'], [0.68, 0.1, '#b08560']]
+                    : [[-0.4, 0.12, '#d9c08a'], [0.05, 0.14, '#cdb07a'], [0.45, 0.1, '#d6bd86']];
+                bs.forEach(([o, h, c]) => forma(R(x - r, y + o * r, 2 * r, h * r), { f: c, op: 0.85 }));
+                if (tipo === 'jupiter') forma(E(x + r * 0.28, y + r * 0.3, r * 0.2, r * 0.12), { f: '#c8553a', s: '#8a3424', sw: 1 });
+            }
+            if (tipo === 'tierra') {
+                forma(`M${x - r * 0.6} ${y - r * 0.3}q${r * 0.3} ${-r * 0.4} ${r * 0.6} ${-r * 0.1}q${r * 0.1} ${r * 0.4} ${-r * 0.2} ${r * 0.5}z`, { f: '#5a9e4b' });
+                forma(`M${x + r * 0.1} ${y + r * 0.2}q${r * 0.4} ${-r * 0.1} ${r * 0.5} ${r * 0.3}q${-r * 0.2} ${r * 0.3} ${-r * 0.5} ${r * 0.1}z`, { f: '#5a9e4b' });
+                forma(`M${x - r} ${y + r * 0.05}q${r} ${-r * 0.25} ${2 * r} 0`, { s: '#fff', sw: r * 0.16, op: 0.6 });
+            }
+            if (tipo === 'marte') {
+                forma(E(x - r * 0.2, y + r * 0.15, r * 0.38, r * 0.16), { f: '#8e3a22', op: 0.55 });
+                forma(E(x, y - r * 0.88, r * 0.45, r * 0.18), { f: '#fff', op: 0.9 });
+            }
+            if (tipo === 'mercurio' || tipo === 'roca') [[-0.3, -0.2, 0.18], [0.25, 0.2, 0.14], [-0.1, 0.4, 0.1], [0.35, -0.35, 0.1]].forEach(([u, v, q]) => forma(E(x + u * r, y + v * r, q * r, q * r), { f: base[2], op: 0.45, s: base[0], sw: 0.6 }));
+            if (tipo === 'venus') forma(`M${x - r} ${y - r * 0.1}q${r * 0.8} ${-r * 0.4} ${2 * r} ${r * 0.1}M${x - r} ${y + r * 0.35}q${r} ${-r * 0.3} ${2 * r} 0`, { s: '#fff8e6', sw: r * 0.2, op: 0.55 });
+            if (tipo === 'urano') forma(R(x - r, y - r * 0.1, 2 * r, r * 0.2), { f: '#c9f3f8', op: 0.6 });
+            if (tipo === 'neptuno') {
+                forma(E(x - r * 0.15, y + r * 0.25, r * 0.22, r * 0.12), { f: '#162a6e', op: 0.8 });
+                forma(`M${x - r} ${y - r * 0.3}q${r} ${-r * 0.2} ${2 * r} 0`, { s: '#bcd3ff', sw: r * 0.1, op: 0.5 });
+            }
         }
-        if (tipo === 'tierra') {
-            forma(`M${x - r * 0.6} ${y - r * 0.3}q${r * 0.3} ${-r * 0.4} ${r * 0.6} ${-r * 0.1}q${r * 0.1} ${r * 0.4} ${-r * 0.2} ${r * 0.5}z`, { f: '#5a9e4b' });
-            forma(`M${x + r * 0.1} ${y + r * 0.2}q${r * 0.4} ${-r * 0.1} ${r * 0.5} ${r * 0.3}q${-r * 0.2} ${r * 0.3} ${-r * 0.5} ${r * 0.1}z`, { f: '#5a9e4b' });
-            forma(`M${x - r} ${y + r * 0.05}q${r} ${-r * 0.25} ${2 * r} 0`, { s: '#fff', sw: r * 0.16, op: 0.6 });
-        }
-        if (tipo === 'marte') {
-            forma(E(x - r * 0.2, y + r * 0.15, r * 0.38, r * 0.16), { f: '#8e3a22', op: 0.55 });
-            forma(E(x, y - r * 0.88, r * 0.45, r * 0.18), { f: '#fff', op: 0.9 });
-        }
-        if (tipo === 'mercurio' || tipo === 'roca') [[-0.3, -0.2, 0.18], [0.25, 0.2, 0.14], [-0.1, 0.4, 0.1], [0.35, -0.35, 0.1]].forEach(([u, v, q]) => forma(E(x + u * r, y + v * r, q * r, q * r), { f: base[2], op: 0.45, s: base[0], sw: 0.6 }));
-        if (tipo === 'venus') forma(`M${x - r} ${y - r * 0.1}q${r * 0.8} ${-r * 0.4} ${2 * r} ${r * 0.1}M${x - r} ${y + r * 0.35}q${r} ${-r * 0.3} ${2 * r} 0`, { s: '#fff8e6', sw: r * 0.2, op: 0.55 });
-        if (tipo === 'urano') forma(R(x - r, y - r * 0.1, 2 * r, r * 0.2), { f: '#c9f3f8', op: 0.6 });
-        if (tipo === 'neptuno') {
-            forma(E(x - r * 0.15, y + r * 0.25, r * 0.22, r * 0.12), { f: '#162a6e', op: 0.8 });
-            forma(`M${x - r} ${y - r * 0.3}q${r} ${-r * 0.2} ${2 * r} 0`, { s: '#bcd3ff', sw: r * 0.1, op: 0.5 });
-        }
-        forma(E(x, y, r, r), { f: lineal(x - dx, y - dy, x + dx, y + dy, [[0.42, 'rgba(1,4,12,0)'], [0.72, 'rgba(1,4,12,0.55)'], [1, 'rgba(1,4,12,0.85)']]) });
-        forma(E(x - r * 0.38, y - r * 0.4, r * 0.26, r * 0.26), { f: '#fff', op: 0.35 });
+        if (pB) forma(E(x, y, r, r), { f: lineal(x - dx, y - dy, x + dx, y + dy, [[0.42, 'rgba(1,4,12,0)'], [0.72, 'rgba(1,4,12,0.55)'], [1, 'rgba(1,4,12,0.85)']]) });
+        if (pC) forma(E(x - r * 0.38, y - r * 0.4, r * 0.26, r * 0.26), { f: '#fff', op: 0.35 });
     });
-    forma(E(x, y, r, r), { s: INK, sw: r > 8 ? 2.2 : 1.6 });
-    if (tipo === 'saturno') anilloS(true);
+    if (pC) forma(E(x, y, r, r), { s: INK, sw: r > 8 ? 2.2 : 1.6 });
+    if (pC && tipo === 'saturno') anilloS(true);
 }
 
 // ═════════ ESTRELLAS DOBLES: naranja (N) y azul (A), con halo y brillo ═════════
@@ -371,6 +380,22 @@ function estrella(x, y, r, tipo) {
     forma(E(x, y, r, r), { f: radial(x - 0.2 * r, y - 0.24 * r, 1.4 * r, naranja ? [[0, '#fff4dc'], [0.5, '#ffc277'], [1, '#e57a24']] : [[0, '#ffffff'], [0.5, '#cfe6ff'], [1, '#6fa5ea']]), s: naranja ? '#b3561a' : '#4a7cc0', sw: 2 });
     forma(E(x - r * 0.3, y - r * 0.35, r * 0.3, r * 0.3), { f: '#fff', op: naranja ? 0.45 : 0.5 });
 }
+// Sprite de una estrella (no depende de la posición): se pinta una vez por tipo y tamaño
+function estrellaSprite(x, y, r, tipo) {
+    const L = Math.ceil(r * 2.3 + 4), cv = enCache('estr' + tipo, String(r), 2 * L, 2 * L, () => estrella(L, L, r, tipo));
+    pegar(cv, x - L, y - L, 2 * L, 2 * L);
+}
+// Planeta en tres sprites (cuerpo, noche girada hacia el Sol y brillo con contorno), mucho más barato que el dibujo vectorial
+function planetaSprite(tipo, x, y, r, sx, sy) {
+    const L = Math.ceil(r * 2.4 + 6), clave = tipo + '|' + r, nom = 'pl' + tipo;
+    const A = enCache(nom + 'A', clave, 2 * L, 2 * L, () => planeta(tipo, L, L, r, L - 1, L, 'A'));
+    const B = enCache(nom + 'B', clave, 2 * L, 2 * L, () => planeta(tipo, L, L, r, L - 1, L, 'B'));
+    const C = enCache(nom + 'C', clave, 2 * L, 2 * L, () => planeta(tipo, L, L, r, L - 1, L, 'C'));
+    const ctx = cx2();
+    ctx.drawImage(A, x - L, y - L, 2 * L, 2 * L);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(y - sy, x - sx)); ctx.drawImage(B, -L, -L, 2 * L, 2 * L); ctx.restore();
+    ctx.drawImage(C, x - L, y - L, 2 * L, 2 * L);
+}
 // Centro de masas: círculo amarillo con cruz
 function centroMasas(x, y) {
     forma(E(x, y, 7, 7), { f: CF.cam, s: INK, sw: 2 });
@@ -379,21 +404,32 @@ function centroMasas(x, y) {
 
 // ═════════ CACHÉ: lo que no cambia se pinta una vez en un lienzo auxiliar ═════════
 const CACHE = {};
-function enCache(nombre, clave, w, h, pintarFn) {
+// Pinta pintarFn en un lienzo auxiliar una sola vez por clave. (ox, oy): esquina de la zona en unidades
+// del lienzo; se redondea al píxel del dispositivo para que pegarPx copie sin remuestrear.
+function enCache(nombre, clave, w, h, pintarFn, ox = 0, oy = 0) {
     const pd = pixelDensity(), c = CACHE[nombre] || (CACHE[nombre] = { clave: null, cv: document.createElement('canvas') });
-    const k = clave + '|' + pd + '|' + w + '|' + h;
+    const rx = Math.round(ox * pd), ry = Math.round(oy * pd);
+    const k = clave + '|' + pd + '|' + w + '|' + h + '|' + rx + '|' + ry;
     if (c.clave !== k) {
         c.cv.width = Math.ceil(w * pd); c.cv.height = Math.ceil(h * pd);
-        const ctx = c.cv.getContext('2d');
-        ctx.setTransform(pd, 0, 0, pd, 0, 0);
-        ctx.clearRect(0, 0, w, h);
+        const ctx = c.cv.getContext('2d'), previo = CTX_FUERA;
+        ctx.setTransform(pd, 0, 0, pd, -rx, -ry);
+        ctx.clearRect(rx / pd, ry / pd, w, h);
         CTX_FUERA = ctx;
-        try { pintarFn(); } finally { CTX_FUERA = null; }
-        c.clave = k;
+        try { pintarFn(); } finally { CTX_FUERA = previo; }
+        c.clave = k; c.rx = rx; c.ry = ry;
     }
     return c.cv;
 }
 function pegar(cv, x, y, w, h) { cx2().drawImage(cv, x, y, w, h); }
+// Copia un lienzo auxiliar (de enCache con origen ox, oy) píxel a píxel, sin remuestrear
+function pegarPx(nombre, copiar) {
+    const c = CACHE[nombre], ctx = cx2();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (copiar) ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(c.cv, c.rx, c.ry);
+    ctx.restore();
+}
 // La Tierra (con su atmósfera) cabe en un cuadrado de 2,4 R
 function tierraCache(cx, cy, Rr) {
     const L = Math.ceil(Rr * 1.2 + 10), cv = enCache('tierra', Rr.toFixed(1), 2 * L, 2 * L, () => tierra(L, L, Rr));

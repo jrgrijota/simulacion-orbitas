@@ -109,7 +109,7 @@ body.theme-contrast .mandos-cine .mag-a { color: #ff7777 !important; }
 .instante-caja .boton-suelto { width: calc(var(--u) * 40); height: calc(var(--u) * 34); min-width: 0; padding: 0; font-size: calc(var(--u) * 19); }
 .instante-caja output {
     display: inline-flex; align-items: center; justify-content: center;
-    width: calc(var(--u) * 80); height: calc(var(--u) * 32); border-radius: calc(var(--u) * 8);
+    min-width: calc(var(--u) * 80); height: calc(var(--u) * 32); padding: 0 calc(var(--u) * 8); white-space: nowrap; border-radius: calc(var(--u) * 8);
     background: var(--hundido); border: 1.5px solid var(--line); color: var(--title);
     font: 700 calc(var(--u) * var(--l16-5)) var(--font-fun); font-variant-numeric: tabular-nums;
 }

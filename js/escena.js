@@ -15,6 +15,25 @@ let CV_W = 1330, CV_H = 680;       // usados por arranque-comun.js
 let ESC_MOVIL = null;
 let LAY = null;
 
+// Lo propio de rendimiento y de «¿ha tocado algo el alumnado?» cuelga de ORB (no se declaran nombres sueltos que choquen con los *-comun.*)
+const ORB = {
+    claseTema: null,                // clases del <body>: cambia con el tema
+    fondo: { k: '', n: 0 },         // capa estática del lienzo: clave del último fotograma y cuántos seguidos la repiten
+    pap: new Map(),                 // papel de las gráficas (ejes, rejilla, etiquetas) por hueco
+    panel: null,                    // maquetación del panel de estado (solo cambia con el mensaje)
+    sectores: new Map(),            // sectores de la 2.ª ley ya trazados
+    cargando: false,                // true mientras se aplican los parámetros de la dirección
+    firma: '',                      // firma del último fotograma dibujado en pausa
+    deUrl: false,                   // el estado viene de la dirección y el alumnado aún no ha tocado nada: no cuenta para los retos
+    enVista: true, parado: false,   // pestaña oculta o escena fuera de la vista: sin bucle de dibujo
+    instTxt: '', elInst: null, elSlInst: null,
+};
+const fuentesOrb = () => (document.fonts && document.fonts.status) || '';
+// Un reto solo se gana con lo que el alumnado hace, no con lo que abre la dirección
+function ganarRetoOrb(id) { if (!ORB.deUrl && !ORB.cargando) RETOS_ESCENA.hecho(id); }
+// Cualquier ajuste hecho a mano (no desde la dirección) quita la marca de «viene de la dirección»
+function manosOrb() { if (!ORB.cargando) ORB.deUrl = false; }
+
 // Unidades que cambian con el idioma (ua → AU en inglés)
 const UA = i18n.t('ua'), UA2 = i18n.t('ua²');
 
@@ -29,7 +48,7 @@ const S = {
     graf: [], arrastre: false,
     zoom: null,                     // gráfica ampliada: 'g1' | 'g2' | null
     n: { v0: 7.6, ej: 'eliptica', estela: true, tr: null },
-    k: { a: 1, e: 0.6, ley: 2, tierra: true, ej: 'alargada', orb: null, medio: false },
+    k: { a: 1, e: 0.6, ley: 2, tierra: true, ej: 'alargada', orb: null, medio: false, tocado: false },
     s: { sel: 3, zoom: 1, t0: 0 },
     d: { m1: 2, m2: 1, sep: 1.6, ej: 'doble', flechas: true, sis: null },
 };
@@ -121,8 +140,9 @@ function colocarMarcasV() {
 }
 
 // ═════════ FONDO EN CACHÉ: el cielo estrellado ═════════
+const nEstrellas = () => S.modo === 'sistema' ? 200 : LAY.movil ? 110 : 170;
 function fondoCielo(W, H) {
-    const n = S.modo === 'sistema' ? 200 : LAY.movil ? 110 : 170;
+    const n = nEstrellas();
     pegar(enCache('cielo', `${W}|${H}|${n}`, W, H, () => cielo(W, H, n)), 0, 0, W, H);
 }
 const conRotulos = () => S.vista.rotulos;
@@ -138,32 +158,48 @@ function vistaNewton() {
     const s = Math.max((m ? 34 : 46) / R_T, (bot - top) / span);
     return { W, H, m, s, Ex: W / 2, Ey: top + R0 * s, top, k: m ? 0.72 : 1 };
 }
-function posNewton(V, q) { return { x: V.Ex + q.r * V.s * Math.sin(q.th), y: V.Ey - q.r * V.s * Math.cos(q.th) }; }
-function dibujarNewton() {
-    const V = vistaNewton(), { W, H, m, s, Ex, Ey, top, k } = V, tr = S.n.tr, t = S.t;
+// Lo que no se mueve en la escena de Newton: órbita circular de referencia, Tierra, montaña y su rótulo
+function estaticoNewton(V) {
+    const { m, s, Ex, Ey, top, k } = V;
     // órbita circular de referencia (la de la marca «circular» del deslizador)
     forma(E(Ex, Ey, R0 * s, R0 * s), { s: '#5ee89a', sw: 1.4, dash: [3, 7], op: 0.45 });
     if (conRotulos() && !m) T(Ex - R0 * s - 8, Ey + 60, i18n.t('órbita circular'), { fs: 12, w: 600, a: 'end', c: '#8fe0b5', sys: true, op: 0.85 });
     tierraCache(Ex, Ey, R_T * s);
     montana(Ex, Ey, R_T * s, H_MONTE * s);
     if (conRotulos()) chip(Ex - (m ? 92 : 122), top + 30 * k, i18n.t('montaña imaginaria'), CF.mut, 12.5 * Math.max(k, 0.85));
+}
+function posNewton(V, q) { return { x: V.Ex + q.r * V.s * Math.sin(q.th), y: V.Ey - q.r * V.s * Math.cos(q.th) }; }
+function dibujarNewton() {
+    const V = vistaNewton(), { W, H, m, s, Ex, Ey, top, k } = V, tr = S.n.tr, t = S.t;
+    // (la órbita de referencia, la Tierra y la montaña van en la capa estática: ver estaticoNewton)
     const disparada = S.estado !== 'listo' || t > 0;
-    // estela: más viva cuanto más reciente; marcas cada 10 min (se juntan donde va más despacio)
+    // estela: más viva cuanto más reciente (8 tandas de 15 tramos, cada una en un solo trazado); marcas cada 10 min
     const tA = tr.ligada && tr.tipo !== 'cae' ? Math.max(0, t - tr.T * 0.98) : 0;
     if (disparada && S.n.estela && t > tA) {
-        const n = 120;
+        const ctx = cx2(), n = 120, tandas = 8, porTanda = n / tandas, a0 = ctx.globalAlpha;
+        ctx.strokeStyle = '#7fd8ff'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         let prev = posNewton(V, tr.at(tA));
-        for (let i = 0; i < n; i++) {
-            const b = posNewton(V, tr.at(tA + (t - tA) * (i + 1) / n)), f = (i + 1) / n;
-            forma(`M${prev.x} ${prev.y}L${b.x} ${b.y}`, { s: '#7fd8ff', sw: 1 + f * 3.2, lc: 'round', op: 0.15 + f * 0.8 });
-            prev = b;
+        for (let j = 0; j < tandas; j++) {
+            ctx.beginPath(); ctx.moveTo(prev.x, prev.y);
+            for (let i = j * porTanda; i < (j + 1) * porTanda; i++) { prev = posNewton(V, tr.at(tA + (t - tA) * (i + 1) / n)); ctx.lineTo(prev.x, prev.y); }
+            const f = (j + 0.5) / tandas;
+            ctx.lineWidth = 1 + f * 3.2; ctx.globalAlpha = a0 * (0.15 + f * 0.8);
+            ctx.stroke();
         }
-        const m0 = Math.ceil((tA + 1) / 600) * 600;
+        ctx.globalAlpha = a0;
+        const m0 = Math.ceil((tA + 1) / 600) * 600, marcas = [];
         for (let tm = Math.max(600, m0); tm < t; tm += 600) {
             const q = posNewton(V, tr.at(tm));
-            forma(E(q.x, q.y, 4.2, 4.2), { f: '#dff4ff', s: INK, sw: 1.6, op: 0.9 });
+            marcas.push(q);
             const min = Math.round(tm / 60);
             if (min % 30 === 0 && conRotulos() && !m) T(q.x + (q.x > Ex ? 12 : -12), q.y + 4, i18n.t('{n} min', { n: min }), { fs: 11.5, w: 700, a: q.x > Ex ? 'start' : 'end', c: CF.rotulo, sys: true });
+        }
+        if (marcas.length) {       // todas las marcas en un solo trazado
+            ctx.beginPath();
+            marcas.forEach(q => { ctx.moveTo(q.x + 4.2, q.y); ctx.arc(q.x, q.y, 4.2, 0, DOS_PI); });
+            ctx.globalAlpha = a0 * 0.9; ctx.fillStyle = '#dff4ff'; ctx.fill();
+            ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'butt'; ctx.stroke();
+            ctx.globalAlpha = a0;
         }
     }
     // perigeo y apogeo (o dónde cae, o que escapa)
@@ -238,15 +274,29 @@ function dibujarKepler() {
     // 2.ª ley: sectores de tiempos iguales (cada doceavo del periodo); los dos comparados, en amarillo
     const vuelta = Math.floor(t / o.T + 1e-9), fase = t / o.T - vuelta, hechos = vuelta >= 1 ? 12 : Math.floor(fase * 12 + 1e-9);
     if (ley === 2) {
+        // los doce sectores enteros no cambian mientras no cambien la órbita ni la vista: se trazan una vez
+        const claveSec = `${a}|${e}|${s.toFixed(4)}|${Sx}|${Sy}`;
+        if (ORB.sectores.claveVista !== claveSec) { ORB.sectores.clear(); ORB.sectores.claveVista = claveSec; }
         const sector = (k0, k1) => {
-            let d = `M${Sx} ${Sy}`;
-            const n = Math.max(2, Math.ceil((k1 - k0) * 28));
-            for (let i = 0; i <= n; i++) { const pp = posKepler(V, o.at(o.T * (k0 + (k1 - k0) * i / n) / 12)); d += `L${pp.x.toFixed(1)} ${pp.y.toFixed(1)}`; }
-            return d + 'Z';
+            const entero = k1 - k0 === 1, clave = k0;
+            if (entero && ORB.sectores.has(clave)) return ORB.sectores.get(clave);
+            const p = new Path2D(), n = Math.max(2, Math.ceil((k1 - k0) * 28));
+            p.moveTo(Sx, Sy);
+            for (let i = 0; i <= n; i++) { const pp = posKepler(V, o.at(o.T * (k0 + (k1 - k0) * i / n) / 12)); p.lineTo(pp.x, pp.y); }
+            p.closePath();
+            if (entero) ORB.sectores.set(clave, p);
+            return p;
         };
-        for (let j = 0; j < hechos; j++) {
-            const hi = j === 5 || j === 11;
-            forma(sector(j, j + 1), { f: hi ? '#ffd84a' : (j % 2 ? '#9fdcff' : '#00c8ff'), fo: hi ? 0.34 : (j % 2 ? 0.07 : 0.12), s: hi ? '#ffd84a' : '#7fc8ef', so: hi ? 0.95 : 0.25, sw: hi ? 2.4 : 1, lj: 'round' });
+        // los sectores ya completos, todos juntos en un lienzo auxiliar (solo cambian cuando se completa uno más)
+        if (hechos > 0) {
+            const bx = cxE - a * s - 4, by = Sy - o.b * s - 4;
+            enCache('sectoresOrb', `${claveSec}|${hechos}|${ORB.claseTema}`, 2 * a * s + 8, 2 * o.b * s + 8, () => {
+                for (let j = 0; j < hechos; j++) {
+                    const hi = j === 5 || j === 11;
+                    forma(sector(j, j + 1), { f: hi ? '#ffd84a' : (j % 2 ? '#9fdcff' : '#00c8ff'), fo: hi ? 0.34 : (j % 2 ? 0.07 : 0.12), s: hi ? '#ffd84a' : '#7fc8ef', so: hi ? 0.95 : 0.25, sw: hi ? 2.4 : 1, lj: 'round' });
+                }
+            }, bx, by);
+            pegarPx('sectoresOrb', false);
         }
         const kAct = Math.floor(fase * 12 + 1e-9);
         if (fase * 12 - kAct > 0.01) forma(sector(kAct, fase * 12), { f: '#ffffff', fo: 0.13, s: '#ffffff', so: 0.6, sw: 1.4, lj: 'round' });
@@ -294,18 +344,18 @@ function dibujarKepler() {
     if (e > 0.05) {
         marcaP(pa.x, pa.y, '#8cc8ff', conRotulos() ? i18n.t('afelio · {d} ua', { d: fx(o.ra, 2) }) : '', 0, -22, 12.5 * Math.max(k, 0.85));
         const pp = posKepler(V, o.at(0));
-        marcaP(pp.x, pp.y, CF.cam, conRotulos() ? i18n.t('perihelio · {d} ua', { d: fx(o.rp, 2) }) : '', m ? -10 : Math.min(100, W - pp.x - 90), m ? 26 : 30, 12.5 * Math.max(k, 0.85));
+        marcaP(pp.x, pp.y, CF.cam, conRotulos() ? i18n.t('perihelio · {d} ua', { d: fx(o.rp, 2) }) : '', m ? -10 : Math.min(100, W - pp.x - 90), m ? 52 : 30, 12.5 * Math.max(k, 0.85));
     }
     // 3.ª ley: la Tierra también gira, para comparar
     if (ley === 3) {
         const th = DOS_PI * t, xT = Sx + s * Math.cos(th), yT = Sy - s * Math.sin(th);
-        planeta('tierra', xT, yT, 8, Sx, Sy);
+        planetaSprite('tierra', xT, yT, 8, Sx, Sy);
         if (conRotulos()) chip(xT, yT - 22, i18n.t('Tierra · T = 1 año'), '#8cc8ff', 12);
     }
     // el planeta con su velocidad (tangente a la elipse)
     const dt = o.T * 1e-4, q2 = posKepler(V, o.at(t + dt)), ang = Math.atan2(q2.y - p.y, q2.x - p.x);
     if (S.vista.vectores) vec(p.x, p.y, p.x + Math.cos(ang) * q.v * kv, p.y + Math.sin(ang) * q.v * kv, CF.V, 'v');
-    planeta('roca', p.x, p.y, m ? 9 : 11, Sx, Sy);
+    planetaSprite('roca', p.x, p.y, m ? 9 : 11, Sx, Sy);
     if (millis() < S.anilloHasta) anillo(p.x, p.y, 22);
     if (ley === 3 && conRotulos()) chip(p.x, p.y + 28, i18n.t('T = {T} años', { T: fx(o.T, 2) }), CF.cam, 12.5);
     if (conRotulos()) {
@@ -322,37 +372,72 @@ function vistaSistema() {
     const kBase = (Math.min(W, H) / 2 - (m ? 14 : 20)) / Math.sqrt(30.07);
     return { W, H, m, Sx: W / 2, Sy: H / 2 + 2, kr: kBase * S.s.zoom };
 }
-function posPlaneta(V, i, t) { const r = V.kr * Math.sqrt(PLANETAS[i][2]), th = angPlaneta(i, t); return { x: V.Sx + r * Math.cos(th), y: V.Sy - r * Math.sin(th), r, th }; }
-function dibujarSistema() {
-    const V = vistaSistema(), { W, H, m, Sx, Sy, kr } = V, t = S.t, sel = S.s.sel;
+// Estela circular: el último trozo (L radianes) de un círculo de radio r, que se va apagando y adelgazando hacia atrás.
+// Se pinta en 5 tandas (cada una, un solo arco) en lugar de 14 trazados sueltos. th: ángulo actual (sentido antihorario).
+function estelaArco(cx, cy, r, th, L, col, sw0, op0, nTrozos) {
+    const ctx = cx2(), a0 = ctx.globalAlpha, tandas = 5, porTanda = nTrozos / tandas;
+    ctx.strokeStyle = col; ctx.lineCap = 'round';
+    for (let j = 0; j < tandas; j++) {
+        const jm = (j + 0.5) * porTanda - 0.5;           // trozo medio de la tanda (0 = el más reciente)
+        const ang0 = th - L * (j + 1) * porTanda / nTrozos, ang1 = th - L * j * porTanda / nTrozos;
+        ctx.beginPath(); ctx.arc(cx, cy, r, -ang0, -ang1, true);
+        ctx.lineWidth = sw0 - jm * (sw0 === 3 ? 0.12 : 0.08); ctx.globalAlpha = a0 * (op0 - jm * (op0 === 0.75 ? 0.05 : 0.048));
+        ctx.stroke();
+    }
+    ctx.globalAlpha = a0;
+}
+// Lo que no se mueve en el Sistema Solar: las ocho órbitas (la elegida, resaltada) y el Sol
+function estaticoSistema(V) {
+    const { m, Sx, Sy, kr } = V, sel = S.s.sel;
     PLANETAS.forEach((P, i) => {
         const r = kr * Math.sqrt(P[2]), es = i === sel;
         forma(E(Sx, Sy, r, r), { s: es ? '#ffd84a' : '#b9d4f0', sw: es ? 3 : 1.2, op: es ? 0.9 : 0.28 });
     });
     solCache(Sx, Sy, m ? 14 : 19);
-    const lejos = Math.hypot(W, H);
+}
+function posPlaneta(V, i, t) { const r = V.kr * Math.sqrt(PLANETAS[i][2]), th = angPlaneta(i, t); return { x: V.Sx + r * Math.cos(th), y: V.Sy - r * Math.sin(th), r, th }; }
+function dibujarSistema() {
+    const V = vistaSistema(), { W, H, m, Sx, Sy, kr } = V, t = S.t, sel = S.s.sel;
+    // (las órbitas y el Sol van en la capa estática: ver estaticoSistema)
+    const lejos = Math.hypot(W, H), rotulos = [];
+    let chipSel = null;
     PLANETAS.forEach(([nom, tipo, a, Tp, pr, , col], i) => {
         const p = posPlaneta(V, i, t);
         if (p.r > lejos) return;
         // estela: el último trozo de su camino (0,3 años)
         const L = Math.min(5.3, DOS_PI * 0.3 / Tp) * (i === sel ? 0 : 1);
-        if (L > 0) for (let j = 0; j < 14; j++) {
-            const a0 = p.th - L * (j + 1) / 14, a1 = p.th - L * j / 14;
-            forma(`M${Sx + p.r * Math.cos(a0)} ${Sy - p.r * Math.sin(a0)}A${p.r} ${p.r} 0 0 0 ${Sx + p.r * Math.cos(a1)} ${Sy - p.r * Math.sin(a1)}`, { s: col, sw: 2.6 - j * 0.08, op: 0.7 - j * 0.048, lc: 'round' });
-        }
+        if (L > 0) estelaArco(Sx, Sy, p.r, p.th, L, col, 2.6, 0.7, 14);
         const prr = pr * (m ? 0.8 : 1);
-        planeta(tipo, p.x, p.y, prr, Sx, Sy);
+        planetaSprite(tipo, p.x, p.y, prr, Sx, Sy);
         if (i === sel) {
             anillo(p.x, p.y, prr + 11);
             if (conRotulos()) {
                 const lab = `${i18n.t(nom)} · a = ${fx(a, 2)} ${UA} · T = ${i18n.t('{n} años', { n: fx(Tp, 2) })}`;
-                const wl = anchoT(lab, { fs: 13, w: 600 }) + 18;
-                chip(Math.max(wl / 2 + 8, Math.min(W - wl / 2 - 8, p.x - (m ? 0 : 118))), Math.max(18, p.y - prr - (m ? 24 : 34)), lab, CF.cam, m ? 12 : 13);
+                const wl = anchoT(lab, { fs: 13, w: 600 }) + 18, cfs = m ? 12 : 13;
+                const cx = Math.max(wl / 2 + 8, Math.min(W - wl / 2 - 8, p.x - (m ? 0 : 118))), cy = Math.max(18, p.y - prr - (m ? 24 : 34));
+                chipSel = { lab, cx, cy, cfs, x0: cx - wl / 2, x1: cx + wl / 2, y0: cy - (cfs + 9) / 2, y1: cy + (cfs + 9) / 2 };
             }
-        } else if (conRotulos() && (i >= 4 || i === 2 || S.s.zoom >= 2)) T(p.x, p.y + prr + (tipo === 'saturno' ? 20 : 15), i18n.t(nom), { fs: 11.5, w: 600, a: 'middle', c: CF.rotulo, sys: true, op: 0.85 });
+        } else if (conRotulos() && (i >= 4 || i === 2 || S.s.zoom >= 2)) {
+            const rotulo = i18n.t(nom), wr = anchoT(rotulo, { fs: 11.5, w: 600, sys: true }), by = p.y + prr + (tipo === 'saturno' ? 20 : 15), fsR = letraLegible(11.5);
+            rotulos.push({ rotulo, x: p.x, y: by, x0: p.x - wr / 2, x1: p.x + wr / 2, y0: by - fsR, y1: by + 0.3 * fsR, pr: prr });
+        }
     });
+    // Rótulos de los planetas: el del planeta elegido manda y los demás no se le pisan (ni se pisan entre sí)
+    const ocupados = chipSel ? [chipSel] : [];
+    const choca = (r) => ocupados.some(o => r.x0 < o.x1 && o.x0 < r.x1 && r.y0 < o.y1 && o.y0 < r.y1);
+    rotulos.forEach(r => {
+        if (choca(r)) {                                  // se prueba encima del planeta; si tampoco cabe, no se escribe
+            const dy = -(r.y1 - r.y0) - r.pr * 2 - 6;
+            r.y += dy; r.y0 += dy; r.y1 += dy;
+            if (choca(r)) return;
+        }
+        ocupados.push(r);
+        T(r.x, r.y, r.rotulo, { fs: 11.5, w: 600, a: 'middle', c: CF.rotulo, sys: true, op: 0.85 });
+    });
+    if (chipSel) chip(chipSel.cx, chipSel.cy, chipSel.lab, CF.cam, chipSel.cfs);
     if (conRotulos()) {
-        rotuloEsc(m ? 10 : 16, m ? 10 : 16, i18n.t('Tamaños de los planetas y del Sol no a escala'), m ? 12 : 13.5);
+        // en el móvil el cronómetro ocupa la esquina de arriba a la derecha: rótulo corto
+        rotuloEsc(m ? 10 : 16, m ? 10 : 16, i18n.t(m ? 'Tamaños no a escala' : 'Tamaños de los planetas y del Sol no a escala'), m ? 12 : 13.5);
         avisoRojo(m ? 10 : 16, m ? 38 : 46, i18n.t('escala comprimida: más lejos de lo que parece'), m ? 11.5 : 12.5);
     }
     relojes(null, 0, i18n.t('{n} años', { n: fx(t, 2) }), i18n.t('años terrestres'));
@@ -373,10 +458,7 @@ function dibujarDobles() {
     // estelas: el último trozo del círculo de cada una
     [[sis.r1, th + Math.PI, CF.S1], [sis.r2, th, CF.S2]].forEach(([r, a0, col]) => {
         const R2 = r * kr; if (R2 < 2) return;
-        for (let j = 0; j < 14; j++) {
-            const a = a0 - 1.3 * (j + 1) / 14, b = a0 - 1.3 * j / 14;
-            forma(`M${cx + R2 * Math.cos(a)} ${cy - R2 * Math.sin(a)}A${R2} ${R2} 0 0 0 ${cx + R2 * Math.cos(b)} ${cy - R2 * Math.sin(b)}`, { s: col, sw: 3 - j * 0.12, op: 0.75 - j * 0.05, lc: 'round' });
-        }
+        estelaArco(cx, cy, R2, a0, 1.3, col, 3, 0.75, 14);
     });
     forma(`M${p1[0]} ${p1[1]}L${p2[0]} ${p2[1]}`, { s: '#cfe3f3', sw: 1.2, dash: [4, 5], op: 0.6 });
     const rad1 = 14 * Math.sqrt(sis.m1) * ks, rad2 = 14 * Math.sqrt(sis.m2) * ks;
@@ -389,8 +471,8 @@ function dibujarDobles() {
         vec(p1[0] - tg[0] * rad1, p1[1] - tg[1] * rad1, p1[0] - tg[0] * (rad1 + sis.v1 * kv), p1[1] - tg[1] * (rad1 + sis.v1 * kv), CF.V, 'v₁', 16);
         vec(p2[0] + tg[0] * rad2, p2[1] + tg[1] * rad2, p2[0] + tg[0] * (rad2 + sis.v2 * kv), p2[1] + tg[1] * (rad2 + sis.v2 * kv), CF.V, 'v₂', 16);
     }
-    estrella(p1[0], p1[1], rad1, 'N');
-    estrella(p2[0], p2[1], rad2, 'A');
+    estrellaSprite(p1[0], p1[1], rad1, 'N');
+    estrellaSprite(p2[0], p2[1], rad2, 'A');
     if (millis() < S.anilloHasta) { anillo(p1[0], p1[1], rad1 + 9); anillo(p2[0], p2[1], rad2 + 9); }
     centroMasas(cx, cy);
     if (conRotulos()) {
@@ -404,14 +486,45 @@ function dibujarDobles() {
 }
 
 // ═════════ EL MUNDO ═════════
+const clipMundo = () => { const W = LAY.mundo.w, H = LAY.mundo.h; return LAY.movil ? R(0, 0, W, H, 22) : `M0 24A24 24 0 0 1 24 0H${W - 24}A24 24 0 0 1 ${W} 24V${H}H0Z`; };
 function dibujarMundo() {
-    const W = LAY.mundo.w, H = LAY.mundo.h, m = LAY.movil;
-    const clip = m ? R(0, 0, W, H, 22) : `M0 24A24 24 0 0 1 24 0H${W - 24}A24 24 0 0 1 ${W} 24V${H}H0Z`;
-    recortar(clip, () => {
-        fondoCielo(W, H);
+    recortar(clipMundo(), () => {
         ({ newton: dibujarNewton, kepler: dibujarKepler, sistema: dibujarSistema, dobles: dibujarDobles })[S.modo]();
         dibujarSello();
     });
+}
+// ═════════ CAPA ESTÁTICA: lo que no cambia de un fotograma a otro, pintado una sola vez ═════════
+// Tarjeta de la escena, cielo, parte fija de cada modo (Tierra y montaña; órbitas y Sol), tarjetas del panel y de las
+// gráficas. Se copia de golpe cuando la clave (modo, idioma, tema, tamaño, densidad, fuentes…) se repite 3 fotogramas
+// seguidos; mientras cambia (arrastrar un deslizador, cambiar el tamaño) se pinta directamente, como antes.
+function claveMundoFijo() {
+    if (S.modo === 'newton') { const V = vistaNewton(); return `n|${V.s.toFixed(5)}|${V.Ex}|${V.Ey}|${V.top}|${V.k}|${conRotulos() ? 1 : 0}`; }
+    if (S.modo === 'sistema') { const V = vistaSistema(); return `s|${V.kr.toFixed(4)}|${V.Sx}|${V.Sy}|${S.s.sel}`; }
+    return S.modo;
+}
+function pintarMundoFijo() {
+    if (S.modo === 'newton') estaticoNewton(vistaNewton());
+    else if (S.modo === 'sistema') estaticoSistema(vistaSistema());
+}
+function pintarFondoOrb() {
+    const E1 = LAY.esc, m = LAY.movil, Pn = LAY.panel, G = LAY.graf, W = LAY.mundo.w, H = LAY.mundo.h;
+    card(E1.x, E1.y, E1.w, E1.h, m ? 22 : 24);
+    recortar(clipMundo(), () => { fondoCielo(W, H); pintarMundoFijo(); });
+    if (m) card(LAY.mandos.x, LAY.mandos.y, LAY.mandos.w, LAY.mandos.h, 22);
+    card(Pn.x, Pn.y, Pn.w, Pn.h, m ? 22 : 24, THEME.panelBg);
+    card(G.x, G.y, G.w, G.h, m ? 22 : 24);
+    T(G.x + (m ? 18 : 22), G.y + (m ? 32 : 34), i18n.t('Gráficas'), { fs: m ? 17 : 18, w: 700 });
+}
+// Devuelve true si ha copiado la capa (entonces no hace falta limpiar ni pintar el fondo)
+function capaFondoOrb() {
+    const M = LAY.mandos, G = LAY.graf;
+    const k = [i18n.lang, ORB.claseTema, CV_W, CV_H, LAY.movil ? 1 : 0, M.y, M.h, G.y, G.h, fuentesOrb(), nEstrellas(), claveMundoFijo()].join('|');
+    const f = ORB.fondo;
+    if (k === f.k) f.n++; else { f.k = k; f.n = 0; }
+    if (f.n < 3) return false;
+    enCache('fondoOrb', k, CV_W, CV_H, pintarFondoOrb);
+    pegarPx('fondoOrb', true);
+    return true;
 }
 function ponerSello(t, sub) {
     if (!S.vista.sellos) return;
@@ -531,28 +644,36 @@ function panelDobles() {
 }
 function dibujarPanel() {
     const Pn = LAY.panel, m = LAY.movil, x = Pn.x, y = Pn.y, w = Pn.w, px = x + 24, iw = w - 48;
-    card(x, y, w, Pn.h, m ? 22 : 24, THEME.panelBg);
+    // (la tarjeta del panel va en la capa estática)
     const st = estadoPanel();
     if (st.tag !== S.tag) { S.tag = st.tag; S.tagT0 = millis(); }
     anunciar({ tag: st.tag + '|' + st.msg.slice(0, 30), txt: st.tag + '. ' + st.msg });
-    const fsT = m ? 15 : 16;
-    const tw = anchoT(st.tag, { fs: fsT, w: 700 }) + (m ? 30 : 34), th = m ? 32 : 34;
+    // La maquetación (medir y partir el texto) solo cambia cuando cambia el mensaje o el tamaño: se guarda
+    const cw = iw / 3, kP = [st.tag, st.tag2, st.msg, m ? 1 : 0, y, w, Pn.h, ORB.claseTema, fuentesOrb(), st.datos.map(d => d[0]).join(',')].join('|');
+    let P = ORB.panel;
+    if (!P || P.k !== kP) {
+        const fsT = m ? 15 : 16;
+        const tw = anchoT(st.tag, { fs: fsT, w: 700 }) + (m ? 30 : 34), th = m ? 32 : 34;
+        const fs2 = st.tag2 ? caber(st.tag2, iw - tw - 14, { fs: m ? 13 : 14, w: 600, sys: true }) : 0;
+        let fs = m ? 16.5 : 18, lin;
+        do { lin = partir(st.msg, iw, { fs, w: 500 }); if (lin.length > 3) fs -= 0.5; } while (lin.length > 3 && fs > 12);
+        const my = m ? 78 : 86, lead = fs * 1.38;
+        const ly = Math.min(y + my + Math.max(2, lin.length) * lead - (m ? 4 : 8), y + Pn.h - (m ? 98 : 104));
+        const fsSym = st.datos.map(d => caber(d[0], cw - 4, { fs: m ? 14 : 14.5, w: 700 }));
+        P = ORB.panel = { k: kP, fsT, tw, th, fs2, fs, lin, my, lead, ly, fsSym };
+    }
+    const { fsT, tw, th, fs2, fs, lin, my, lead, ly, fsSym } = P;
     grupo({ x: px + tw / 2, y: y + (m ? 32 : 36), s: salto(S.tagT0) }, () => {
         if (THEME.fun) forma(R(-tw / 2 + 3, -th / 2 + 3, tw, th, th / 2), { f: INK });
         forma(R(-tw / 2, -th / 2, tw, th, th / 2), { f: st.col, s: INK, sw: 2.5 });
         TL(0, fsT * 0.36, st.tag, { fs: fsT, w: 700, a: 'middle', c: INK, ls: 0.6 });
     });
-    if (st.tag2) T(px + tw + (m ? 12 : 14), y + (m ? 38 : 42), st.tag2, { fs: caber(st.tag2, iw - tw - 14, { fs: m ? 13 : 14, w: 600, sys: true }), w: 600, c: THEME.mut, sys: true });
-    let fs = m ? 16.5 : 18, lin;
-    do { lin = partir(st.msg, iw, { fs, w: 500 }); if (lin.length > 3) fs -= 0.5; } while (lin.length > 3 && fs > 12);
-    const my = m ? 78 : 86, lead = fs * 1.38;
+    if (st.tag2) T(px + tw + (m ? 12 : 14), y + (m ? 38 : 42), st.tag2, { fs: fs2, w: 600, c: THEME.mut, sys: true });
     lin.forEach((t, i) => T(px, y + my + i * lead, t, { fs, w: 500 }));
-    const ly = Math.min(y + my + Math.max(2, lin.length) * lead - (m ? 4 : 8), y + Pn.h - (m ? 98 : 104));
     forma(`M${px} ${ly}H${x + w - 24}`, { s: THEME.linea, sw: 1.4 });
-    const cw = iw / 3;
     st.datos.forEach(([sym, val, col, sub], i) => {
         const cx = px + cw * (i % 3), yy = ly + (m ? 25 : 27) + Math.floor(i / 3) * (m ? 42 : 44);
-        T(cx, yy, sym, { fs: caber(sym, cw - 4, { fs: m ? 14 : 14.5, w: 700 }), w: 700, c: col });
+        T(cx, yy, sym, { fs: fsSym[i], w: 700, c: col });
         const fsV = caber(val, cw - 6, { fs: m ? 15.5 : 16.5, w: 700 });
         T(cx, yy + 20, val, { fs: fsV, w: 700 });
         if (sub && !m) {
@@ -641,7 +762,7 @@ function grafKepler() {
 function grafSistema() {
     const sel = S.s.sel;
     const off = [[0, 0], [0, 0], [0, 0], [0, 0], [10, -4], [8, -12], [9, 0], [-66, 12]];
-    const puntos = PLANETAS.map(([n, , a, Tp, , , col], i) => [a, Tp, i >= 4 || i === sel ? i18n.t(n) : '', col, i === sel, i === sel && i < 4 ? 12 : off[i][0], i === sel && i < 4 ? -30 : off[i][1]]);
+    const puntos = PLANETAS.map(([n, , a, Tp, , , col], i) => [a, Tp, i >= 4 || i === sel ? i18n.t(n) : '', col, i === sel, i === sel && i < 4 ? 12 : off[i][0], i === sel && i < 4 ? -46 : off[i][1]]);
     const g1 = { tit: i18n.t('Periodo T (años) y semieje a (ua)'), sub: 'T² = a³', x0: 0, x1: 32, rejX: 4, etX: 8, ux: i18n.t('a (ua)'), y0: 0, y1: 180, rejY: 30, etY: 60,
         series: [{ fn: (x) => Math.pow(x, 1.5), t0: 0, t1: 32, gris: true }], puntos, lect: [] };
     const g2 = { tit: i18n.t('T² / a³ de cada planeta'), sub: i18n.t('T en años, a en ua'), y0: 0, y1: 1.2, rejY: 0.2, etY: 0.4,
@@ -674,12 +795,18 @@ function papel(x, y, w, h, o, grande) {
     const wt = anchoT(o.tit, { fs: fsT, w: 700 }), libre = w - wt - (grande ? 110 : 74);
     if (o.sub && libre > 40) T(x1 + wt + 8, yt, o.sub, { fs: caber(o.sub, libre, { fs: grande ? 15 : 12, w: 500, sys: true }), w: 500, c: THEME.fun ? '#4d6b85' : THEME.paperInk, sys: true });
 }
-function grafica(x, y, w, h, o, gr = {}) {
-    const G = !!gr.grande;
+// Geometría de una gráfica (mide las etiquetas del eje vertical)
+function geometriaGrafica(x, y, w, h, o, G) {
+    const fsE = G ? 15 : 11;
+    const anchoY = Math.max(anchoT(numEje(o.y1, decimales(G ? o.rejY : o.etY)), { fs: fsE, sys: true }), anchoT(numEje(o.y0, decimales(G ? o.rejY : o.etY)), { fs: fsE, sys: true }));
+    return { L: x + Math.max(G ? 64 : 46, anchoY + (G ? 22 : 16)), Rr: x + w - (G ? 24 : 14), Tp: y + (G ? 52 : 36), B: y + h - (G ? 34 : 24) };
+}
+// El «papel» de la gráfica: tarjeta, rejilla, ejes con sus números, barras, curva gris de referencia y puntos.
+// Todo eso solo cambia cuando cambia la gráfica (otro modo, otra órbita, otra ventana de tiempo): se pinta una vez.
+function papelGrafica(x, y, w, h, o, G, ge) {
+    const { L, Rr, Tp, B } = ge;
     papel(x, y, w, h, o, G);
     const fsE = G ? 15 : 11, ink = THEME.paperInk;
-    const anchoY = Math.max(anchoT(numEje(o.y1, decimales(G ? o.rejY : o.etY)), { fs: fsE, sys: true }), anchoT(numEje(o.y0, decimales(G ? o.rejY : o.etY)), { fs: fsE, sys: true }));
-    const L = x + Math.max(G ? 64 : 46, anchoY + (G ? 22 : 16)), Rr = x + w - (G ? 24 : 14), Tp = y + (G ? 52 : 36), B = y + h - (G ? 34 : 24);
     const Y = (v) => B - (v - o.y0) / (o.y1 - o.y0) * (B - Tp);
     const dY = decimales(o.etY), dYf = decimales(o.rejY);
     // rejilla horizontal y etiquetas del eje vertical
@@ -707,7 +834,6 @@ function grafica(x, y, w, h, o, gr = {}) {
             forma(`M${L} ${Y(o.ref.v)}H${Rr}`, { s: THEME.ref, sw: 2, dash: [6, 4] });
             etiquetaPapel(Rr - 4, Y(o.ref.v) - (G ? 16 : 13), o.ref.lab, THEME.ref, G ? 15 : 12.5, false, true);
         }
-        S.graf.push({ L, Rr, Tp: Tp - 10, B: B + 6, o: null });
         return;
     }
     const X = (v) => L + (v - o.x0) / (o.x1 - o.x0) * (Rr - L);
@@ -719,12 +845,44 @@ function grafica(x, y, w, h, o, gr = {}) {
     const uw = anchoT(o.ux, { fs: fsE, w: 700, sys: true });
     for (let v = Math.ceil(o.x0 / pasoX - 1e-9) * pasoX; v <= o.x1 + 1e-9; v += pasoX) { if (X(v) > Rr - uw - 12) break; T(X(v), B + (G ? 21 : 15), numEje(v, dX), { fs: fsE, a: 'middle', c: ink, sys: true }); }
     T(Rr, B + (G ? 21 : 15), o.ux, { fs: fsE, w: 700, a: 'end', c: ink, sys: true });
-    recortar(R(L - 6, Tp - 8, Rr - L + 12, B - Tp + 16), () => {
-        (o.series || []).forEach(se => {
-            const n = se.n || 160, pts = [];
-            for (let i = 0; i <= n; i++) { const t = se.t0 + (se.t1 - se.t0) * i / n; pts.push(`${X(t).toFixed(1)} ${Y(se.fn(t)).toFixed(1)}`); }
-            const d = 'M' + pts.join('L');
-            if (se.gris) { forma(d, { s: '#8496a6', sw: 2.2, dash: [6, 5], op: 0.9 }); return; }
+    const gris = (o.series || []).filter(se => se.gris);
+    if (gris.length) recortar(R(L - 6, Tp - 8, Rr - L + 12, B - Tp + 16), () => gris.forEach(se => forma(trazoSerie(se, X, Y), { s: '#8496a6', sw: 2.2, dash: [6, 5], op: 0.9 })));
+    (o.puntos || []).forEach(([px, py, lab, col, act, ldx, ldy, soloG]) => {
+        if (px > o.x1 || py > o.y1) return;
+        forma(E(X(px), Y(py), act ? 7 : 5, act ? 7 : 5), { f: col, s: INK, sw: act ? 2.6 : 1.8 });
+        if (lab && (G || !soloG)) etiquetaPapel(Math.min(Rr - 50, X(px) + (ldx || 9)), Y(py) + (ldy || 0), lab, act ? THEME.paperInk : '#4d6b85', G ? 14 : 12, true);
+    });
+}
+// Trazado de una serie como Path2D (sin construir ni analizar cadenas de texto)
+function trazoSerie(se, X, Y) {
+    const n = se.n || 160, p = new Path2D();
+    for (let i = 0; i <= n; i++) { const t = se.t0 + (se.t1 - se.t0) * i / n, px = X(t), py = Y(se.fn(t)); if (i) p.lineTo(px, py); else p.moveTo(px, py); }
+    return p;
+}
+function firmaPapel(x, y, w, h, o, G) {
+    return [ORB.claseTema, fuentesOrb(), pixelDensity(), x, y, w, h, G ? 1 : 0, o.tit, o.sub, o.ux, o.x0, o.x1, o.y0, o.y1, o.rejX, o.etX, o.rejY, o.etY,
+        o.barras ? o.barras.map(b => `${b.lab},${b.v},${b.c},${b.act ? 1 : 0},${b.vacia ? 1 : 0}`).join(';') : '',
+        o.ref ? o.ref.v + ',' + o.ref.lab : '', o.puntos ? JSON.stringify(o.puntos) : '', (o.series || []).some(se => se.gris) ? 'g' : ''].join('|');
+}
+function grafica(x, y, w, h, o, gr = {}) {
+    const G = !!gr.grande;
+    // el papel se copia de la caché cuando la gráfica es la misma 3 fotogramas seguidos
+    const hueco = `${x}|${y}|${w}|${h}|${G ? 1 : 0}`;
+    let e = ORB.pap.get(hueco);
+    if (!e) { e = { k: '', n: 0, ge: null }; ORB.pap.set(hueco, e); }
+    const k = firmaPapel(x, y, w, h, o, G);
+    if (k === e.k) e.n++; else { e.k = k; e.n = 0; e.ge = null; }
+    if (!e.ge) e.ge = geometriaGrafica(x, y, w, h, o, G);
+    const { L, Rr, Tp, B } = e.ge;
+    if (e.n >= 3) { enCache('papel|' + hueco, k, w + 8, h + 10, () => papelGrafica(x, y, w, h, o, G, e.ge), x - 2, y - 2); pegarPx('papel|' + hueco, false); }
+    else papelGrafica(x, y, w, h, o, G, e.ge);
+    if (o.barras) { S.graf.push({ L, Rr, Tp: Tp - 10, B: B + 6, o: null }); return; }
+    const Y = (v) => B - (v - o.y0) / (o.y1 - o.y0) * (B - Tp);
+    const X = (v) => L + (v - o.x0) / (o.x1 - o.x0) * (Rr - L);
+    const vivas = (o.series || []).filter(se => !se.gris);
+    if (vivas.length) recortar(R(L - 6, Tp - 8, Rr - L + 12, B - Tp + 16), () => {
+        vivas.forEach(se => {
+            const d = trazoSerie(se, X, Y);
             forma(d, { s: INK, sw: 6, op: 0.2, lj: 'round' });
             forma(d, { s: se.c, sw: G ? 4 : 3.2, lj: 'round', lc: 'round' });
             if (se.punto !== false) forma(E(X(se.t1), Y(se.fn(se.t1)), G ? 7 : 5, G ? 7 : 5), { f: se.c, s: INK, sw: 2 });
@@ -732,7 +890,7 @@ function grafica(x, y, w, h, o, gr = {}) {
     });
     // etiquetas de las curvas: junto al último punto, separadas en vertical para que no se pisen
     if (!G) {
-        const eti = (o.series || []).filter(se => se.lab).map(se => {
+        const eti = vivas.filter(se => se.lab).map(se => {
             const w = anchoT(se.lab, { fs: 12.5, w: 700, sys: true }) + 16;
             return { se, w, x: Math.min(Rr - w - 4, X(se.t1) + (se.ldx || 8)), y: Y(se.fn(se.t1)) + (se.ldy || 0) };
         }).sort((a, b) => a.y - b.y);
@@ -743,11 +901,6 @@ function grafica(x, y, w, h, o, gr = {}) {
         for (let i = eti.length - 2; i >= 0; i--) if (eti[i + 1].y - eti[i].y < hE) eti[i].y = eti[i + 1].y - hE;
         eti.forEach(e => etiquetaPapel(e.x, e.y, e.se.lab, e.se.c, 12.5, true));
     }
-    (o.puntos || []).forEach(([px, py, lab, col, act, ldx, ldy, soloG]) => {
-        if (px > o.x1 || py > o.y1) return;
-        forma(E(X(px), Y(py), act ? 7 : 5, act ? 7 : 5), { f: col, s: INK, sw: act ? 2.6 : 1.8 });
-        if (lab && (G || !soloG)) etiquetaPapel(Math.min(Rr - 50, X(px) + (ldx || 9)), Y(py) + (ldy || 0), lab, act ? THEME.paperInk : '#4d6b85', G ? 14 : 12, true);
-    });
     (o.chips || []).forEach(([cx_, cy_, lab, col]) => etiquetaPapel(X(cx_), Y(cy_), lab, col, G ? 15 : 12.5, true));
     if (o.cursor != null) {
         const xc = X(Math.max(o.x0, Math.min(o.x1, o.cursor)));
@@ -784,8 +937,7 @@ function huecosGraficas() {
 }
 function dibujarGraficas() {
     const G = LAY.graf, m = LAY.movil;
-    card(G.x, G.y, G.w, G.h, m ? 22 : 24);
-    T(G.x + (m ? 18 : 22), G.y + (m ? 32 : 34), i18n.t('Gráficas'), { fs: m ? 17 : 18, w: 700 });
+    // (la tarjeta y el título «Gráficas» van en la capa estática)
     S.graf = [];
     const g = confGraficas(), H = huecosGraficas();
     const k = (id) => id === 'g1' ? 0 : 1;
@@ -852,8 +1004,8 @@ function eventos(t0, t1) {
             S.anilloHasta = millis() + 3500;
             ponerSello(i18n.t('¡EN ÓRBITA!'), i18n.t('una vuelta en {T} min', { T: Math.round(tr.T / 60) }));
             anunciar({ tag: 'vuelta-' + Date.now(), txt: i18n.t('Una vuelta completa: la bala vuelve a pasar por el cañón.') });
-            RETOS_ESCENA.hecho('orbita');
-            if (tr.tipo === 'circular') RETOS_ESCENA.hecho('circular');
+            ganarRetoOrb('orbita');
+            if (tr.tipo === 'circular') ganarRetoOrb('circular');
         }
     } else if (md === 'kepler') {
         const o = S.k.orb;
@@ -861,7 +1013,7 @@ function eventos(t0, t1) {
             S.anilloHasta = millis() + 3000;
             if (S.k.ley === 2 && o.e > 0.05) {
                 ponerSello(i18n.t('¡ÁREAS IGUALES!'), ES_UN_ANIO() ? i18n.t('un mes cerca del Sol = un mes lejos') : i18n.t('mismo tiempo, misma área'));
-                if (o.e >= 0.5 - 1e-9 && Math.floor(t1 / o.T + 1e-9) === 1) RETOS_ESCENA.hecho('areas');
+                if (o.e >= 0.5 - 1e-9 && S.k.tocado && Math.floor(t1 / o.T + 1e-9) === 1) ganarRetoOrb('areas');   // hay que elegir la órbita: la de partida ya vale
             } else if (S.k.ley === 3) ponerSello(i18n.t('¡UNA VUELTA!'), i18n.t('T = {T} años', { T: fx(o.T, 2) }));
             anunciar({ tag: 'kv-' + Date.now(), txt: i18n.t('Una vuelta completa: {T} años.', { T: fx(o.T, 2) }) });
         }
@@ -870,7 +1022,7 @@ function eventos(t0, t1) {
         if (b > a && b === 1) {
             ponerSello(i18n.t('¡UNA VUELTA!'), i18n.t('{p} tarda {T} años', { p: i18n.t(PLANETAS[i][0]), T: fx(Tp, 2) }));
             anunciar({ tag: 'sv-' + Date.now(), txt: i18n.t('{p} ha dado una vuelta al Sol: {T} años.', { p: i18n.t(PLANETAS[i][0]), T: fx(Tp, 2) }) });
-            if (i === 7) RETOS_ESCENA.hecho('neptuno');
+            if (i === 7) ganarRetoOrb('neptuno');
         }
     } else {
         const s = S.d.sis;
@@ -878,7 +1030,7 @@ function eventos(t0, t1) {
             S.anilloHasta = millis() + 3000;
             const igual = Math.abs(s.m1 - s.m2) < 0.05;
             ponerSello(i18n.t(igual ? '¡GEMELAS!' : '¡UNA VUELTA!'), i18n.t('las dos a la vez: {T} años', { T: fx(s.T, 2) }));
-            if (igual) RETOS_ESCENA.hecho('gemelas');
+            if (igual) ganarRetoOrb('gemelas');
         }
     }
 }
@@ -889,11 +1041,11 @@ function alTerminar() {
         const grados = tr.thFin * 180 / Math.PI;
         ponerSello(i18n.t('¡AL SUELO!'), i18n.t('a {d} km del cañón', { d: miles(R_T * tr.thFin) }));
         anunciar({ tag: 'suelo-' + Date.now(), txt: i18n.t('La bala ha caído a {d} km del cañón.', { d: miles(R_T * tr.thFin) }) });
-        if (grados > 150) RETOS_ESCENA.hecho('antipodas');
+        if (grados > 150) ganarRetoOrb('antipodas');
     } else if (tr.tipo === 'escapa') {
         ponerSello(i18n.t('¡ESCAPA!'), i18n.t('energía positiva: no vuelve'));
         anunciar({ tag: 'escapa-' + Date.now(), txt: i18n.t('La bala se escapa: no volverá.') });
-        RETOS_ESCENA.hecho('escapa');
+        ganarRetoOrb('escapa');
     }
 }
 function setEstado(e) {
@@ -909,23 +1061,27 @@ function setEstado(e) {
     mostrarInstante();
 }
 function playPausa() {
+    manosOrb();
     if (S.estado === 'marcha') { setEstado('pausa'); return; }
     if (S.estado === 'fin') { disparar(); return; }
     setEstado('marcha');
 }
 function disparar() {
+    manosOrb();
     S.t = 0; S.sello = null; S.anilloHasta = -1e9;
     if (S.modo === 'sistema') S.s.t0 = 0;
     setEstado('marcha');
     if (S.modo === 'newton') anunciar({ tag: 'fuego-' + Date.now(), txt: i18n.t('¡Fuego! La bala sale a {v} km/s.', { v: fx(S.n.v0, 2) }) });
 }
 function reiniciar() {
+    manosOrb();
     S.t = 0; S.sello = null; S.anilloHasta = -1e9;
     if (S.modo === 'sistema') S.s.t0 = 0;
     setEstado(S.modo === 'newton' ? 'listo' : 'marcha');
 }
 // Ir a un instante (paso a paso, deslizador, arrastrar sobre una gráfica)
 function irA(t) {
+    manosOrb();
     const antes = S.t;
     S.t = Math.max(0, Math.min(t, tFin()));
     if (S.t >= tFin() - 1e-9) { setEstado('fin'); if (antes < S.t) alTerminar(); return; }
@@ -984,6 +1140,9 @@ function setup() {
     calcularEscena();
     const cv = createCanvas(CV_W, CV_H);
     cv.parent('canvas-container');
+    // redimensionar vacía el lienzo: el siguiente fotograma se dibuja siempre
+    const redimensionar = window.resizeCanvas;
+    window.resizeCanvas = function () { ORB.firma = ''; return redimensionar.apply(this, arguments); };
     cv.elt.setAttribute('role', 'img');
     cv.elt.setAttribute('tabindex', '0');
     cv.elt.setAttribute('aria-label', i18n.t('Escena: el cielo con la Tierra y la bala de Newton, el Sol con un planeta en su elipse, los ocho planetas o dos estrellas que giran juntas, con flechas de velocidad y de fuerza; a la derecha, el panel de estado y dos gráficas. Los cambios importantes se leen en voz alta.'));
@@ -996,18 +1155,36 @@ function setup() {
     aplicarUrl();
     if (window.ResizeObserver) new ResizeObserver(() => { colocarSello(); colocarMarcasV(); }).observe($('escena'));
     window.addEventListener('resize', colocarSello);
+    // Con la pestaña oculta o la escena fuera de la vista no se dibuja; al volver, deltaTime (acotado a 50 ms en avanzar) no dispara la animación
+    document.addEventListener('visibilitychange', vigilarVistaOrb);
+    if (window.IntersectionObserver) new IntersectionObserver((es) => { ORB.enVista = es[es.length - 1].isIntersecting; vigilarVistaOrb(); }).observe($('escena'));
     setTimeout(() => { colocarSello(); ajustarAltoMandos(); colocarMarcasV(); }, 60);
 }
+function vigilarVistaOrb() {
+    const quieto = document.hidden || !ORB.enVista;
+    if (quieto && !ORB.parado) { ORB.parado = true; noLoop(); }
+    else if (!quieto && ORB.parado) { ORB.parado = false; loop(); }
+}
+// En pausa y sin sellos ni anillos animándose, un fotograma idéntico al anterior no se vuelve a dibujar
+function firmaEstadoOrb() {
+    return [S.modo, S.estado, S.t, S.ritmo, S.zoom, S.vista.vectores, S.vista.rotulos, S.vista.sellos, S.sello ? S.sello.t : '', S.tSello,
+        S.n.v0, S.n.estela, S.k.a, S.k.e, S.k.ley, S.k.tierra, S.s.sel, S.s.zoom, S.d.m1, S.d.m2, S.d.sep, S.d.flechas,
+        CV_W, CV_H, LAY.movil, LAY.mandos.y, LAY.mandos.h, LAY.graf.y, LAY.graf.h, pixelDensity(), ORB.claseTema, fuentesOrb(), i18n.lang].join('|');
+}
+function animandoOrb() { const ms = millis(); return ms < S.anilloHasta || (S.sello && ms - S.tSello < 4700) || ms - S.tagT0 < 500; }
 function draw() {
-    actualizarTema(TEMA_PROPIO);
+    const clase = document.body.className;
+    if (clase !== ORB.claseTema) { ORB.claseTema = clase; actualizarTema(TEMA_PROPIO); }
     vigilarRendimiento();
-    clear();
     avanzar();
-    const E1 = LAY.esc, m = LAY.movil;
-    card(E1.x, E1.y, E1.w, E1.h, m ? 22 : 24);
-    dibujarMundo();
-    if (m) card(LAY.mandos.x, LAY.mandos.y, LAY.mandos.w, LAY.mandos.h, 22);
-    else forma(`M0 ${LAY.mandos.y}H${LAY.mandos.w}`, { s: THEME.cardEdge, sw: 1.5 });
+    if (S.estado !== 'marcha' && !animandoOrb()) {
+        const f = firmaEstadoOrb();
+        if (f === ORB.firma) return;
+        ORB.firma = f;
+    } else ORB.firma = '';
+    if (!capaFondoOrb()) { clear(); pintarFondoOrb(); }
+    if (!(S.zoom && !LAY.movil)) dibujarMundo();       // con la gráfica ampliada sobre el cielo (escritorio), el mundo queda tapado
+    if (!LAY.movil) forma(`M0 ${LAY.mandos.y}H${LAY.mandos.w}`, { s: THEME.cardEdge, sw: 1.5 });
     dibujarPanel();
     dibujarGraficas();
     if (frameCount % 4 === 0) mostrarInstante();
@@ -1018,9 +1195,12 @@ function marcar(sel, activo, attr = 'aria-checked') {
     document.querySelectorAll(sel).forEach(b => { const on = activo(b); b.classList.toggle('active', on); if (b.hasAttribute(attr)) b.setAttribute(attr, String(on)); });
 }
 function mostrarInstante() {
-    $('val-instante').textContent = MODO[S.modo].fmt(S.t);
-    const sl = $('slider-instante');
-    if (document.activeElement !== sl) sl.value = Math.round(S.t / MODO[S.modo].paso);
+    // solo se toca el DOM cuando el valor cambia
+    const txt = MODO[S.modo].fmt(S.t);
+    if (!ORB.elInst) { ORB.elInst = $('val-instante'); ORB.elSlInst = $('slider-instante'); }
+    if (txt !== ORB.instTxt) { ORB.instTxt = txt; ORB.elInst.textContent = txt; }
+    const sl = ORB.elSlInst, v = String(Math.round(S.t / MODO[S.modo].paso));
+    if (document.activeElement !== sl && sl.value !== v) sl.value = v;
 }
 function actualizarInsignias() {
     const v = S.n.v0;
@@ -1064,9 +1244,12 @@ function escribirFrase() {
         f2 = lento || i18n.t(['', 'r₁ + r₂ = 2a en todos los puntos de la elipse.', 'Cámara lenta (ritmo ¼) y ⏭ para avanzar paso a paso.', 'T en años y a en ua, como en el Sistema Solar.'][S.k.ley]);
     } else if (S.modo === 'sistema') { f1 = i18n.t('Cuanto más lejos del Sol, más tarda en dar la vuelta y más despacio va.'); f2 = i18n.t('En todos los planetas T² / a³ = 1 (T en años, a en ua): 3.ª ley de Kepler.'); }
     else { f1 = i18n.t('Las dos estrellas se atraen con la misma fuerza y giran juntas.'); f2 = lento || i18n.t('Alrededor del centro de masas, más cerca de la que tiene más masa.'); }
-    $('frase').innerHTML = `<strong></strong><em></em>`;
-    $('frase').querySelector('strong').textContent = f1;
-    $('frase').querySelector('em').textContent = f2;
+    const fr = $('frase');
+    if (fr.dataset.f1 === f1 && fr.dataset.f2 === f2) return;
+    fr.dataset.f1 = f1; fr.dataset.f2 = f2;
+    fr.innerHTML = `<strong></strong><em></em>`;
+    fr.querySelector('strong').textContent = f1;
+    fr.querySelector('em').textContent = f2;
 }
 function pintarRitmos() {
     const md = MODO[S.modo];
@@ -1100,6 +1283,7 @@ function poblarMandos() {
 }
 function cambiarModo(m, forzar) {
     if (m === S.modo && !forzar) return;
+    manosOrb();
     S.modo = m;
     S.zoom = null; S.sello = null;
     S.ritmo = MODO[m].ritmo;
@@ -1119,25 +1303,29 @@ function rehacerComposicion() {
 }
 // Cambios de los mandos
 function ponerV(v, ej) {
+    manosOrb();
     S.n.v0 = Math.max(V_MIN, Math.min(V_MAX, v)); S.n.ej = ej || '';
     recalcular(); actualizarUI(); reiniciar();
 }
 function ponerKepler(a, e, ej) {
+    manosOrb();
     S.k.a = Math.max(0.35, Math.min(1.3, a)); S.k.e = Math.max(0, Math.min(0.9, e)); S.k.ej = ej || '';
     recalcular(); actualizarUI();
     S.t = 0; S.sello = null; setEstado(S.estado === 'pausa' ? 'pausa' : 'marcha');
     if (S.k.ley === 3 && Math.abs(S.k.orb.T - 0.5) < 0.01 && !S.k.medio) {
-        S.k.medio = true; RETOS_ESCENA.hecho('medio');
+        S.k.medio = true; ganarRetoOrb('medio');
         ponerSello(i18n.t('¡MEDIO AÑO!'), i18n.t('a = {a} ua → T = {T} años', { a: fx(S.k.a, 2), T: fx(S.k.orb.T, 2) }));
     }
     if (Math.abs(S.k.orb.T - 0.5) >= 0.01) S.k.medio = false;
 }
 function ponerDobles(m1, m2, d, ej) {
+    manosOrb();
     S.d.m1 = Math.max(0.5, Math.min(5, m1)); S.d.m2 = Math.max(0.5, Math.min(5, m2)); S.d.sep = Math.max(0.8, Math.min(3, d)); S.d.ej = ej || '';
     recalcular(); actualizarUI();
     S.t = 0; S.sello = null; setEstado(S.estado === 'pausa' ? 'pausa' : 'marcha');
 }
 function elegirPlaneta(i) {
+    manosOrb();
     S.s.sel = i; S.s.t0 = S.t; S.sello = null;
     actualizarUI();
     anunciar({ tag: 'pl-' + i + '-' + Date.now(), txt: i18n.t('{p}: a = {a} ua, T = {T} años.', { p: i18n.t(PLANETAS[i][0]), a: fx(PLANETAS[i][2], 2), T: fx(PLANETAS[i][3], 2) }) });
@@ -1162,7 +1350,7 @@ function iniciarEventos(cv) {
     document.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => cambiarModo(b.dataset.modo)));
     document.querySelectorAll('.carril.ritmo').forEach(c => c.addEventListener('click', (e) => {
         const b = e.target.closest('[data-ritmo]'); if (!b) return;
-        S.ritmo = +b.dataset.ritmo; actualizarUI();
+        manosOrb(); S.ritmo = +b.dataset.ritmo; actualizarUI();
     }));
     document.querySelectorAll('[data-accion]').forEach(b => b.addEventListener('click', () => {
         const a = b.dataset.accion;
@@ -1180,9 +1368,9 @@ function iniciarEventos(cv) {
         if (S.estado !== 'pausa') setEstado('marcha');
         actualizarUI(); ponerKepler(S.k.a, S.k.e, S.k.ej);
     }));
-    $('sl-a').addEventListener('input', (e) => ponerKepler(+e.target.value, S.k.e));
-    $('sl-e').addEventListener('input', (e) => ponerKepler(S.k.a, +e.target.value));
-    $('sel-kepler').addEventListener('change', (e) => { const ej = EJ_KEPLER[e.target.value]; if (ej) ponerKepler(ej.a, ej.e, e.target.value); });
+    $('sl-a').addEventListener('input', (e) => { S.k.tocado = true; ponerKepler(+e.target.value, S.k.e); });
+    $('sl-e').addEventListener('input', (e) => { S.k.tocado = true; ponerKepler(S.k.a, +e.target.value); });
+    $('sel-kepler').addEventListener('change', (e) => { const ej = EJ_KEPLER[e.target.value]; if (ej) { S.k.tocado = true; ponerKepler(ej.a, ej.e, e.target.value); } });
     $('sw-tierra').addEventListener('click', () => { S.k.tierra = !S.k.tierra; actualizarUI(); });
     // Sistema Solar
     document.querySelector('.carril.planetas').addEventListener('click', (e) => { const b = e.target.closest('[data-planeta]'); if (b) elegirPlaneta(+b.dataset.planeta); });
@@ -1241,10 +1429,10 @@ function iniciarEventos(cv) {
         if (e.target.closest('input:not([type=range]), select, textarea')) return;
         if (e.key === ',') { e.preventDefault(); paso(-1); return; }
         if (e.key === '.') { e.preventDefault(); paso(1); return; }
-        if (e.target.closest('button, summary, a, input')) return;
+        if (e.key === 'r' || e.key === 'R') { reiniciar(); return; }      // R vale con el foco en un botón o un deslizador
+        if (e.target.closest('button, summary, a, input')) return;       // en ellos, Espacio e Intro hacen lo suyo
         if (e.key === ' ') { e.preventDefault(); playPausa(); }
         else if (e.key === 'Enter' && S.modo === 'newton') { e.preventDefault(); disparar(); }
-        else if (e.key === 'r' || e.key === 'R') reiniciar();
     });
     // en los carriles, las flechas pasan a la opción vecina
     document.querySelectorAll('.carril[role="radiogroup"], .carril[role="tablist"]').forEach(grupo => {
@@ -1269,6 +1457,7 @@ function aplicarUrl() {
     const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
     let tUrl = null, pausa = false;
     const casilla = (id) => (v) => { const el = $(id); if (el && el.checked !== si(v)) el.click(); };
+    ORB.cargando = true;
     aplicarParametrosUrl({
         tema:       (v) => { const k = { simulaciencia: 'marca', marca: 'marca', claro: 'light', oscuro: 'dark', contraste: 'contrast' }[v]; const b = k && document.querySelector(`.theme-opt[data-theme="${k}"]`); if (b) b.click(); },
         modo:       (v) => { const k = { newton: 'newton', planets: 'sistema', planetas: 'sistema', 'sistema-solar': 'sistema', sistema: 'sistema', kepler: 'kepler', binary: 'dobles', binarias: 'dobles', dobles: 'dobles' }[v]; if (k) cambiarModo(k); },
@@ -1298,6 +1487,9 @@ function aplicarUrl() {
         if (!pausa && S.estado !== 'fin') setEstado('marcha');
     }
     if (q.has('modo')) { rehacerComposicion(); setTimeout(ajustarAltoMandos, 0); }
+    ORB.cargando = false;
+    // Lo que deja puesto la dirección (velocidad, t, planeta…) no gana retos hasta que el alumnado toque algo
+    ORB.deUrl = ['modo', 'velocidad', 'ejemplo', 'estela', 'ley', 'a', 'e', 'tierra', 'planeta', 'zoom', 'm1', 'm2', 'separacion', 'flechas', 'ritmo', 't', 'pausa'].some(k => q.has(k));
 }
 
 // ═════════ SELLO simulaciencia.es ═════════
