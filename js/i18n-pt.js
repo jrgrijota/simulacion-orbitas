@@ -145,7 +145,7 @@ window.I18N_PT = {
   "2.ª": "2.ª",
   "3.ª": "3.ª",
   "Gemelas": "Gêmeas",
-  "Doble": "Dobro",
+  "Doble": "Dupla",
   "Muy distintas": "Muito diferentes",
   "Zoom": "Zoom",
   "Alejar": "Afastar",
