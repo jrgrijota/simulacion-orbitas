@@ -1,5 +1,9 @@
 // Traducciones al gallego (se usan con ?lang=gl). Ver js/i18n.js.
 window.I18N_GL = {
+  // Pestañas del móvil girado
+  "Experimento": "Experimento",
+  "Explicación": "Explicación",
+  "Qué se ve": "Que se ve",
     // Cabecera y selector de modo
     'Órbitas y Gravitación': 'Órbitas e gravitación',
     'Mecánica Orbital · Newton · Kepler': 'Mecánica orbital · Newton · Kepler',
