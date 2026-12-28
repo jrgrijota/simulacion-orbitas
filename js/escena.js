@@ -668,7 +668,7 @@ function dibujarPanel() {
         forma(R(-tw / 2, -th / 2, tw, th, th / 2), { f: st.col, s: INK, sw: 2.5 });
         TL(0, fsT * 0.36, st.tag, { fs: fsT, w: 700, a: 'middle', c: INK, ls: 0.6 });
     });
-    if (st.tag2) T(px + tw + (m ? 12 : 14), y + (m ? 38 : 42), st.tag2, { fs: fs2, w: 600, c: THEME.mut, sys: true });
+    if (st.tag2 && fs2 >= (window.LETRA_REAL ? 11 : 9)) T(px + tw + (m ? 12 : 14), y + (m ? 38 : 42), st.tag2, { fs: fs2, w: 600, c: THEME.mut, sys: true });
     lin.forEach((t, i) => T(px, y + my + i * lead, t, { fs, w: 500 }));
     forma(`M${px} ${ly}H${x + w - 24}`, { s: THEME.linea, sw: 1.4 });
     st.datos.forEach(([sym, val, col, sub], i) => {
@@ -793,7 +793,8 @@ function papel(x, y, w, h, o, grande) {
     const fsT = caber(o.tit, w - (grande ? 90 : 56), { fs, w: 700 });
     T(x1, yt, o.tit, { fs: fsT, w: 700, c: THEME.paperInk });
     const wt = anchoT(o.tit, { fs: fsT, w: 700 }), libre = w - wt - (grande ? 110 : 74);
-    if (o.sub && libre > 40) T(x1 + wt + 8, yt, o.sub, { fs: caber(o.sub, libre, { fs: grande ? 15 : 12, w: 500, sys: true }), w: 500, c: THEME.fun ? '#4d6b85' : THEME.paperInk, sys: true });
+    const fsS = o.sub && libre > 40 ? caber(o.sub, libre, { fs: grande ? 15 : 12, w: 500, sys: true }) : 0;
+    if (fsS >= (window.LETRA_REAL ? 11 : 9)) T(x1 + wt + 8, yt, o.sub, { fs: fsS, w: 500, c: THEME.fun ? '#4d6b85' : THEME.paperInk, sys: true });
 }
 // Geometría de una gráfica (mide las etiquetas del eje vertical)
 function geometriaGrafica(x, y, w, h, o, G) {
@@ -1498,3 +1499,12 @@ function colocarSello() {
         ['left', 'top', 'right', 'bottom', 'transform'].forEach(k => { a.style[k] = ''; });
     }
 }
+
+// ── Móvil girado (escena-comun v1.6) ─────────────────────────────
+// Lo principal, entero y grande; lo demás, en pestañas (rectángulos en unidades del lienzo de escritorio)
+window.LETRA_APAISADO = true;
+window.VISTAS_APAISADO = [
+    { nombre: 'Experimento', x: 0, y: 0, w: 884, h: 680 },
+    { nombre: 'Explicación', x: 888, y: 0, w: 442, h: 270 },
+    { nombre: 'Gráficas', x: 888, y: 270, w: 442, h: 410 },
+];

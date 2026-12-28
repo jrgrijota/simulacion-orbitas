@@ -1,6 +1,10 @@
 // Traducció de la interfície al valencià, norma de l’AVL (s’usa amb ?lang=va). Vegeu js/i18n.js.
 // Partix del català (i18n-ca.js) adaptat al valencià; per a afegir textos, editeu este fitxer directament.
 window.I18N_VA = {
+  // Pestañas del móvil girado
+  "Experimento": "Experiment",
+  "Explicación": "Explicació",
+  "Qué se ve": "Què es veu",
   "Órbitas y Gravitación": "Òrbites i Gravitació",
   "Mecánica Orbital · Newton · Kepler": "Mecànica orbital · Newton · Kepler",
   "Bala de Cañón de Newton": "Bala de canó de Newton",
@@ -231,7 +235,7 @@ window.I18N_VA = {
   "Tierra · T = 1 año": "Terra · T = 1 any",
   "Sol y planeta más grandes que a escala": "Sol i planeta més grans que a escala",
   "Sol y planeta mucho más grandes que a escala": "Sol i planeta molt més grans que a escala",
-  "Sol y planeta mucho más grandes que a escala · ● dónde estaba cada doceavo de vuelta": "Sol i planeta molt més grans que a escala · ● on era cada dotzè de volta",
+  "Sol y planeta mucho más grandes que a escala · ● dónde estaba cada doceavo de vuelta": "Sol i planeta molt més grans que a escala · ● on era cada dotzé de volta",
   "zonas de color: área que barre la línea Sol‑planeta en {t}": "zones de color: àrea que escombra la línia Sol‑planeta en {t}",
   "Tamaños de los planetas y del Sol no a escala": "Mides dels planetes i del Sol no a escala",
   "Tamaños no a escala": "Mides no a escala",

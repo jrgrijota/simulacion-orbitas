@@ -1,5 +1,9 @@
 // Traducciones al euskera (se usan con ?lang=eu). Ver js/i18n.js.
 window.I18N_EU = {
+  // Pestañas del móvil girado
+  "Experimento": "Esperimentua",
+  "Explicación": "Azalpena",
+  "Qué se ve": "Zer ikusten da",
     // Cabecera y selector de modo
     'Órbitas y Gravitación': 'Orbitak eta grabitazioa',
     'Mecánica Orbital · Newton · Kepler': 'Mekanika orbitala · Newton · Kepler',

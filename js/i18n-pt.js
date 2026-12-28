@@ -1,6 +1,10 @@
 // Tradução da interface para o português do Brasil (usa-se com ?lang=pt). Veja js/i18n.js.
 // Para acrescentar textos, edite este arquivo diretamente: a chave é o texto em espanhol.
 window.I18N_PT = {
+  // Pestañas del móvil girado
+  "Experimento": "Experimento",
+  "Explicación": "Explicação",
+  "Qué se ve": "O que se vê",
   "Órbitas y Gravitación": "Órbitas e Gravitação",
   "Mecánica Orbital · Newton · Kepler": "Mecânica Orbital · Newton · Kepler",
   "Bala de Cañón de Newton": "Bala de Canhão de Newton",

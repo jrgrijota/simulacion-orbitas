@@ -1,5 +1,9 @@
 // Traducciones al gallego (se usan con ?lang=gl). Ver js/i18n.js.
 window.I18N_GL = {
+  // Pestañas del móvil girado
+  "Experimento": "Experimento",
+  "Explicación": "Explicación",
+  "Qué se ve": "Que se ve",
     // Cabecera y selector de modo
     'Órbitas y Gravitación': 'Órbitas e gravitación',
     'Mecánica Orbital · Newton · Kepler': 'Mecánica orbital · Newton · Kepler',
@@ -287,7 +291,7 @@ window.I18N_GL = {
     '¿Caerá al suelo o dará la vuelta? Pulsa «Disparar» (o Intro). La gravedad en lo alto de la montaña es el {g} % de la del suelo.': 'Caerá ao chan ou dará a volta? Preme «Disparar» (ou Intro). A gravidade no alto da montaña é o {g} % da do chan.',
     '¡UNA VUELTA!': 'UNHA VOLTA!',
     'vuelve a pasar por el cañón': 'volve pasar polo canón',
-    'Ha dado la vuelta en {T} min y vuelve al cañón con la misma rapidez: sin aire, nada la frena y no necesita motor.': 'Deu a volta en {T} min e volve ao canón coa mesma rapidez: sen aire, nada a freña e non necesita motor.',
+    'Ha dado la vuelta en {T} min y vuelve al cañón con la misma rapidez: sin aire, nada la frena y no necesita motor.': 'Deu a volta en {T} min e volve ao canón coa mesma rapidez: sen aire, nada a frea e non necesita motor.',
     'AL SUELO': 'AO CHAN',
     'a {d} km del cañón': 'a {d} km do canón',
     'Ha caído tras {t} min. Más rápido, cae más lejos… hasta que nunca llega al suelo: a partir de {v} km/s.': 'Caeu tras {t} min. Canto máis rápido, máis lonxe cae… ata que nunca chega ao chan: a partir de {v} km/s.',
@@ -459,7 +463,7 @@ window.I18N_GL = {
     'qr-ua': 'unidade astronómica: 1 ua ≈ 150 millóns de km',
     'Ideas que suelen confundir': 'Ideas que adoitan confundir',
     'idea-gravedad': '«En órbita non hai gravidade.» Si a hai: á altura da bala a gravidade é máis da metade ca no chan. A bala non flota: <strong>cae todo o tempo</strong>, pero sen chegar nunca ao chan.',
-    'idea-motor': '«Fai falta un motor para seguir xirando.» Non: sen aire, nada a freña. A forza da gravidade só <strong>curva</strong> o camiño.',
+    'idea-motor': '«Fai falta un motor para seguir xirando.» Non: sen aire, nada a frea. A forza da gravidade só <strong>curva</strong> o camiño.',
     'idea-centro': '«O Sol está no centro da elipse.» Está nun <strong>foco</strong>. O outro foco está baleiro.',
     'idea-rapidez': '«Un planeta vai sempre igual de rápido.» Vai máis rápido preto do Sol (perihelio) e máis a modo lonxe (afelio).',
     'idea-lejos': '«Os planetas afastados só tardan máis porque o seu camiño é máis longo.» Tamén <strong>van máis a modo</strong>: Neptuno vai a 5 km/s; a Terra, a 30 km/s.',
